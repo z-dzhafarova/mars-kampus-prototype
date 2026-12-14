@@ -1224,7 +1224,7 @@ function seedDirectory(){
    const variants=leadership?[base,'Редко '+verb+', даже когда это необходимо','Слишком часто '+verb+', даже когда это мешает команде']:['С поддержкой коллеги '+verb,base,'В нестандартных ситуациях '+verb+' и объясняет подход коллегам'];
    variants.forEach((name,j)=>{const id=c.id+'-skill-'+i+j;skills.push({id,name});skillIds.push(id);skillLevels[id]=[axis+j]});
   });
-  return {id:c.id,name:c.name,description:c.description,alias:c.alias,axis:null,isHardSkill:!leadership,functions:c.id==='c-automation'?['Sales','Digital']:c.function?[c.function]:[],groupId,scaleId,skillIds,skillLevels};
+  return {id:c.id,name:c.name,description:c.description,alias:c.alias,axis:null,isHardSkill:!leadership,groupId,scaleId,skillIds,skillLevels};
  });
  return {groups,skills,common,scales,competencies:rows};
 }
@@ -1311,14 +1311,12 @@ try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1
   seedCatalogExample();
  }
  if(stored.version<6){
-  const seeded=new Map(JSON.parse(demoInitial).directoryData.competencies.map(c=>[c.id,c]));
   for(const c of directoryData.competencies){
    // Up to v5 the visible Mars type was stored in axis. Keep it ahead of the old Soft/Hard default.
    if(['leadership','functional'].includes(c.axis)){
     c.isHardSkill=c.axis==='functional';
     c.axis=null;
    }
-   c.functions??=seeded.get(c.id)?.functions||[];
   }
  }
  if(stored.version<7){
@@ -1330,15 +1328,11 @@ try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1
  }
  if(stored.version<8)upgradePlacementRules();
  if(stored.version<9)upgradeBranches(stored.version);
- if(stored.version===9){
-  // Early tree builds omitted the editor metadata. Only restore known demo values.
-  const examples=new Map(JSON.parse(demoInitial).directoryData.competencies.map(c=>[c.id,c]));
-  for(const c of directoryData.competencies){
-   const example=examples.get(c.id);
-   if(!example)continue;
-   if(!Object.hasOwn(c,'isHardSkill'))c.isHardSkill=example.isHardSkill;
-   if(!Object.hasOwn(c,'functions'))c.functions=example.functions;
-  }
+ // Legacy rules needed functions only while converting to group branches.
+ const defaults=new Map(JSON.parse(demoInitial).directoryData.competencies.map(c=>[c.id,c.isHardSkill]));
+ for(const c of directoryData.competencies){
+  c.isHardSkill??=defaults.get(c.id)??false;
+  delete c.functions;
  }
 }}catch(e){adminStorageError='Не удалось прочитать сохранённые изменения.';}
 // Keep the original material category for snapshots saved before that field was added.
@@ -2252,16 +2246,13 @@ function createMarsDirectories(){
  const icon=(name)=>h(window.icons[name]);
  let leaveEditor=()=>true;
  const requestLeave=()=>leaveEditor();
- const competenceSnapshot=c=>JSON.stringify({name:c.name||'',description:c.description||'',groupId:c.groupId||null,scaleId:c.scaleId||null,axis:c.axis||null,isHardSkill:c.isHardSkill??null,functions:[...(c.functions||[])].sort(),skills:[...(c.skillIds||[])].sort().map(id=>[id,[...(c.skillLevels?.[id]||[])].sort()])});
+ const competenceSnapshot=c=>JSON.stringify({name:c.name||'',description:c.description||'',groupId:c.groupId||null,scaleId:c.scaleId||null,axis:c.axis||null,isHardSkill:c.isHardSkill??false,skills:[...(c.skillIds||[])].sort().map(id=>[id,[...(c.skillLevels?.[id]||[])].sort()])});
 
  const load=()=>copy(directoryData);
  const names={groups:['Справочник групп компетенций','Добавить группу','Редактировать группу','Поиск по названию группы','Введите название группы'],competencies:['Компетенции','Добавить компетенцию','Редактировать компетенцию','Поиск компетенции','Введите название компетенции'],skills:['Навыки','Добавить навык','Редактировать навык','Поиск по названию навыка','Введите название навыка'],scales:['Шкалы','Добавить шкалу','Редактировать шкалу','Поиск шкалы','Введите название шкалы']};
  const usedText='Шкала используется в компетенциях. Добавление и удаление уровней недоступно.';
  const required=message=>[{required:true,whitespace:true,message}];
  const options=rows=>rows.map(row=>({value:row.id,label:row.name}));
- const marsFunctions=funcs.map(([,name])=>name).sort();
- const functionOptions=marsFunctions.map(value=>({value,label:value}));
- const typeOptions=[{value:'leadership',label:'Лидерская'},{value:'functional',label:'Функциональная'}];
  const selectProps={allowClear:true,showSearch:true,optionFilterProp:'label'};
  function NameDialog({kind,record,onSave,onClose}){
   const [form]=Form.useForm(),skill=kind==='skills',editing=!!record.id;
@@ -2298,20 +2289,20 @@ function createMarsDirectories(){
    else apply();
   };
   const save=v=>{
-   onSave({...record,...v,name:v.name.trim(),scaleId,functions:v.functions||[],skillIds:allSkillIds,skillLevels:Object.fromEntries(allSkillIds.map(id=>[id,assigned(id)]).filter(([,ids])=>ids.length))});
+   onSave({...record,...v,name:v.name.trim(),scaleId,skillIds:allSkillIds,skillLevels:Object.fromEntries(allSkillIds.map(id=>[id,assigned(id)]).filter(([,ids])=>ids.length))});
   };
   return h('div',{className:'cloud-directory-page cloud-competence-editor'},
    h(Button,{type:'link',className:'directory-editor-back',icon:icon('ArrowLeftOutlined'),onClick:close},backLabel),
    h('div',{className:'directory-header'},h('h1',null,names.competencies[record.id?2:1])),
    h('section',{className:'directory-editor-card'},
-   h(Form,{form,name:'directory-competence',labelCol:{flex:'145px'},wrapperCol:{flex:1},initialValues:record,onValuesChange:(_,values)=>setFields(values),onFinish:save},
+   h(Form,{form,name:'directory-competence',labelCol:{flex:'145px'},wrapperCol:{flex:1},initialValues:{...record,isHardSkill:record.isHardSkill??false},onValuesChange:(_,values)=>setFields(values),onFinish:save},
     h(Form.Item,{name:'name',label:'Компетенция',rules:required('Введите название компетенции')},h(Input,{maxLength:100,allowClear:true,placeholder:'Введите название компетенции...'})),
     h(Form.Item,{name:'description',label:'Описание'},h(Input.TextArea,{maxLength:1000,autoSize:{minRows:3,maxRows:10},placeholder:'Введите название описания...'})),
     h(Form.Item,{name:'groupId',label:'Группа',rules:[{required:true,message:'Выберите конечную группу'}]},h(GroupPicker,{data,leaf:true,placeholder:'Выберите группу без подгрупп','aria-label':'Группа компетенции'})),
     h(Form.Item,{label:'Шкала'},h(Select,{...selectProps,value:scaleId||undefined,onChange:changeScale,placeholder:'Выберите шкалу',options:options(data.scales),'aria-label':'Шкала компетенции'})),
     h(Form.Item,{name:'axis',label:'Категория'},h(Select,{allowClear:true,placeholder:'Не выбрана',options:['Performance','Potential'].map(value=>({value,label:value}))})),
-    h(Form.Item,{name:'isHardSkill',label:'Тип компетенции',rules:[{required:true,message:'Выберите тип компетенции'}]},h(Radio.Group,null,typeOptions.map(o=>h(Radio,{key:o.value,value:o.value==='functional'},o.label)))),
-    h(Form.Item,{name:'functions',label:'Функция'},h(Select,{...selectProps,mode:'multiple',placeholder:'Выберите функции',options:functionOptions,'aria-label':'Функции компетенции'}))),
+    h(Form.Item,{name:'isHardSkill',label:' ',colon:false},h(Radio.Group,null,
+     h(Radio,{value:false},'Soft Skills'),h(Radio,{value:true},'Hard Skills')))),
    h('div',{className:'directory-indicators-heading'},h('h3',null,'Навыки'),h('span',null,'Всего: '+skillIds.length)),
    h(Table,{className:'directory-indicators-table',rowKey:'id',pagination:false,tableLayout:'fixed',dataSource:rows,locale:{emptyText:'Навыки не добавлены'},columns:[
     {title:'Навык',dataIndex:'name',render:name=>h('div',{className:'directory-indicator-name'},name)},
@@ -2466,9 +2457,7 @@ function createMarsDirectories(){
     return h(Tooltip,{trigger:['hover','focus'],title:levels.length?h('div',null,levels.map(level=>h('div',{key:level.id},level.score+' – '+level.name))):'Уровни не добавлены'},h('span',{className:'directory-scale-name',tabIndex:0},scale.name));
    }},actionColumn
   ]:[{title:'Название',dataIndex:'name'},actionColumn];
-  let rows=data[section].filter(row=>(!filters.name||row.name.toLowerCase().includes(filters.name.trim().toLowerCase()))&&(!filters.groups?.length||inBranches(row,filters.groups,data))&&(!filters.scale||row.scaleId===filters.scale)
-   &&(!filters.kind||row.isHardSkill===(filters.kind==='functional'))
-   &&(!filters.fn||row.functions?.includes(filters.fn)));
+  let rows=data[section].filter(row=>(!filters.name||row.name.toLowerCase().includes(filters.name.trim().toLowerCase()))&&(!filters.groups?.length||inBranches(row,filters.groups,data))&&(!filters.scale||row.scaleId===filters.scale));
   if(section==='scales')rows=[...rows].sort((a,b)=>a.name.localeCompare(b.name,'ru')*(sortAsc?1:-1));
   if(section==='competencies'&&dialog)return h(CompetenceEditor,{record:dialog,data,onSave:save,onClose:()=>setDialog(null)});
   const pagination={pageSize:20,showSizeChanger:false,hideOnSinglePage:true,current:page,onChange:setPage};
@@ -2477,8 +2466,7 @@ function createMarsDirectories(){
    h('section',{className:'directory-filter'},h('h3',null,'Фильтры'),h('div',{className:'directory-filter-grid'+(section==='competencies'?' three':'')},
     h('div',{className:'field'},h('label',{htmlFor:'directory-search'},meta[3]),h(Input,{id:'directory-search',value:draft.name||'',allowClear:section==='scales',placeholder:meta[4],onChange:e=>setDraft({...draft,name:e.target.value}),onPressEnter:()=>{setFilters(draft);setPage(1)}})),
     section==='competencies'&&h(F,null,h('div',{className:'field'},h('label',null,'Группа'),h(GroupPicker,{multiple:true,compact:true,data,value:draft.groups,placeholder:'Выберите группы','aria-label':'Фильтр по группе',onChange:groups=>setDraft({...draft,groups})})),h('div',{className:'field'},h('label',null,'Шкала'),h(Select,{...selectProps,value:draft.scale,options:options(data.scales),placeholder:'Выберите шкалу','aria-label':'Фильтр по шкале',onChange:scale=>setDraft({...draft,scale})})),
-    h('div',{className:'field'},h('label',null,'Тип компетенции'),h(Select,{allowClear:true,placeholder:'Все типы',options:typeOptions,value:draft.kind,'aria-label':'Фильтр по типу компетенции',onChange:kind=>setDraft({...draft,kind})})),
-    h('div',{className:'field'},h('label',null,'Функция'),h(Select,{...selectProps,placeholder:'Все функции',options:functionOptions,value:draft.fn,'aria-label':'Фильтр по функции',onChange:fn=>setDraft({...draft,fn})})))),
+    )),
     h('div',{className:'directory-filter-actions'},h(Button,{type:['competencies','scales'].includes(section)?'link':'default',onClick:()=>{setDraft({});setFilters({});setPage(1)}},'Сбросить'),h(Button,{type:'primary',onClick:()=>{setFilters(draft);setPage(1)}},'Применить'))),
    section==='scales'&&h('div',{className:'directory-sort'},'Сортировка ',h('button',{onClick:()=>setSortAsc(!sortAsc)},'Название ',icon(sortAsc?'ArrowUpOutlined':'ArrowDownOutlined'))),
    h('section',{className:'directory-table'},h(Table,{rowKey:'id',dataSource:rows,columns,pagination})),
