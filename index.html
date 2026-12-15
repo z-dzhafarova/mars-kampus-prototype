@@ -512,7 +512,12 @@ select{font:inherit;color:inherit;cursor:pointer}h2{font-size:20px;line-height:2
 .comp-rich{border:1px solid #d9d9d9;border-radius:8px;overflow:hidden}
 .comp-rich:focus-within{border-color:var(--blue)}
 .comp-rich-tools{padding:3px 6px;border-bottom:1px solid #eee;background:#fafafa;display:flex;gap:4px}
-.comp-control .comp-rich textarea.ant-input{border:0;border-radius:0;box-shadow:none;min-height:78px}
+.comp-outcomes{min-height:92px;max-height:260px;overflow:auto;padding:10px 12px;outline:none;overflow-wrap:anywhere;line-height:1.5}
+.comp-outcomes:empty:before{content:'Чему научится сотрудник';color:#999;pointer-events:none}
+.comp-outcomes p,.comp-outcomes h3,.comp-outcomes ul{margin:0 0 8px}
+.comp-outcomes ul,.compilation-panel .about-panel .rich-content ul{list-style:disc;padding-left:22px}
+.comp-outcomes li+li{margin-top:4px}
+.comp-outcomes>:last-child{margin-bottom:0}
 .comp-upload,.comp-tags,.comp-submit,.comp-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .comp-tags{margin-top:8px}
 .comp-tags .ant-tag{margin:0;white-space:normal;overflow-wrap:anywhere}
@@ -1254,6 +1259,224 @@ materials.forEach(m=>{
  if(m.id.endsWith('-2')&&!m.functions.length)m.mandatory='Дополнительно';
 });
 
+// Editorial examples for the demo collections only. The short description stays independent.
+const demoLearningOutcomes={
+ essence:[
+  'Разберешь на примерах, как **культура Mars** влияет на повседневные решения.',
+  'Замечать, как коллеги учитывают интересы друг друга в работе.',
+  'Объяснять на примере своей задачи, в чем проявляются ценности компании.'
+ ],
+ principles:[
+  'Представь, что команде нужно **ускорить запуск продукта**. Как при этом сохранить качество?',
+  'Рассматривать одно решение с точки зрения каждого из Пяти принципов Mars.',
+  'Объяснять команде, какие последствия выбранный вариант имеет для покупателей и партнеров.'
+ ],
+ associate:[
+  'На примере общего проекта разберешь, **за что отвечаешь ты** и где нужна поддержка коллег.',
+  'Договариваться о том, кто принимает решение и кто помогает его выполнить.',
+  'Показывать, как твой вклад повлиял на общий результат.'
+ ],
+ 'pdp-start':[
+  'Подготовишь **черновик плана развития** для первой встречи с руководителем.',
+  'Выбирать рабочую задачу, на которой можно освоить новый навык.',
+  'Формулировать цель так, чтобы через несколько месяцев можно было оценить прогресс.',
+  'Договариваться с руководителем о поддержке и сроках обратной связи.'
+ ],
+ 'pdp-mid':[
+  'Соберешь **примеры прогресса** к разговору в середине года.',
+  'Сопоставлять первоначальную цель с тем, что уже получилось на практике.',
+  'Задавать вопросы, которые помогут получить конкретную обратную связь.',
+  'Корректировать план, если изменились задачи или приоритеты.'
+ ],
+ 'pdp-end':[
+  'Подготовишь **короткий рассказ об итогах года** на примере одного проекта.',
+  'Выделять свой вклад в командную работу.',
+  'Подкреплять выводы цифрами, примерами и отзывами коллег.',
+  'Определять, какой опыт пригодится для следующей цели развития.'
+ ],
+ 'mas-guide':[
+  'Разберешь, как перейти от **результатов опроса** к изменениям в работе команды.',
+  'Выбирать тему для обсуждения по ответам сотрудников.',
+  'Формулировать вопросы, которые помогут понять причины оценок.',
+  'Договариваться об одном изменении и о том, как проверить его эффект.'
+ ],
+ energy:[
+  'Составишь **карту своего рабочего дня** и заметишь, в какие часы тебе проще сосредоточиться.',
+  'Планировать сложные задачи на периоды высокой концентрации.',
+  'Подбирать короткие паузы между встречами и оценивать, что помогает восстановить силы.'
+ ],
+ physical:[
+  'Проверишь, насколько удобно устроено **твое рабочее место**.',
+  'Замечать, когда расположение экрана или кресла мешает работать комфортно.',
+  'Находить в расписании время для движения между рабочими задачами.'
+ ],
+ mental:[
+  'Разберешь ситуацию, когда **задач становится больше, чем времени** на их выполнение.',
+  'Замечать первые признаки перегрузки в своем рабочем ритме.',
+  'Обсуждать с руководителем, что можно перенести или передать коллеге.',
+  'Договариваться с командой о времени для работы без отвлечений.'
+ ],
+ financial:[
+  'На простом примере составишь **личный план на месяц**.',
+  'Разделять регулярные расходы и разовые покупки.',
+  'Оценивать, сколько можно откладывать на выбранную цель.',
+  'Пересматривать план, если фактические расходы отличаются от ожидаемых.'
+ ],
+ bold:[
+  'Превратишь идею в **гипотезу для первого эксперимента**.',
+  'Объяснять, кому и какую проблему поможет решить предложение.',
+  'Выбирать небольшой тест, который можно провести с доступными ресурсами.',
+  'Заранее определять, какой результат станет поводом продолжить работу над идеей.'
+ ],
+ decisions:[
+  'Разберешь, как **выбрать один из нескольких вариантов**, когда у каждого есть свои преимущества.',
+  'Отделять проверенные факты от предположений.',
+  'Сравнивать варианты по одинаковым критериям и учитывать возможные риски.',
+  'Объяснять коллегам свой выбор и называть условия, при которых его стоит пересмотреть.'
+ ],
+ develop:[
+  'Подготовишься к **разговору один на один** после завершения проекта.',
+  'Описывать конкретное действие сотрудника и его влияние на результат.',
+  'Задавать вопросы, которые помогут сотруднику самому найти способ улучшить работу.',
+  'Согласовывать следующий шаг и дату обсуждения прогресса.'
+ ],
+ uncertainty:[
+  'Потренируешься **принимать решения при неполных данных** и объяснять их команде.',
+  'Определять, какой информации действительно не хватает для следующего шага.',
+  'Выбирать действие, которое позволит проверить ключевое предположение.',
+  'Обозначать, что уже решено и какие вопросы пока остаются открытыми.'
+ ],
+ strategy:[
+  'Свяжешь **цели бизнеса** с конкретными задачами команды на ближайший квартал.',
+  'Оценивать, как каждый проект помогает достичь долгосрочной цели.',
+  'Объяснять, какие инициативы стоит отложить, если ресурсов на все не хватает.'
+ ],
+ stakeholders:[
+  'Составишь **карту интересов участников проекта** перед обсуждением спорного решения.',
+  'Определять, на кого повлияют изменения и чья поддержка нужна для их запуска.',
+  'Выявлять общие интересы и возможные разногласия.',
+  'Предлагать критерии, по которым участники смогут сравнить варианты.'
+ ],
+ category:[
+  'Подготовишь **предложение для встречи с торговой сетью** на основе данных о категории.',
+  'Сопоставлять динамику продаж клиента с изменениями на рынке.',
+  'Объяснять, как поведение покупателей влияет на выбор ассортимента.',
+  'Подбирать аргументы в пользу конкретного изменения на полке.'
+ ],
+ automation:[
+  'На примере **еженедельного отчета по продажам** разберешь, какие действия можно автоматизировать.',
+  'Объединять файлы с данными в *Power Query*.',
+  'Настраивать преобразование столбцов и обновление таблицы в *Excel*.',
+  'Проверять итоговые суммы при добавлении данных за новую неделю.'
+ ],
+ pets:[
+  'Потренируешься **объяснять различия между рационами** на понятном покупателю языке.',
+  'Уточнять возраст питомца и особенности его повседневной активности.',
+  'Сопоставлять потребности кошек и собак с характеристиками продуктовых линеек.'
+ ],
+ quality:[
+  'Проследишь путь **от обнаружения отклонения до проверки исправлений** на примере продукта.',
+  'Сопоставлять фактические показатели с требованиями спецификации.',
+  'Отделять наблюдаемое отклонение от гипотезы о его причине.',
+  'Фиксировать, какой показатель нужно проверить после внесения изменений.'
+ ],
+ maillard:[
+  'На примере двух образцов разберешь, **как при нагревании меняются цвет и аромат продукта**.',
+  'Объяснять роль сахаров и аминокислот в реакции Майяра.',
+  'Сравнивать влияние температуры и продолжительности нагрева.',
+  'Определять, какие условия нужно сохранить одинаковыми для сравнения образцов.'
+ ],
+ packaging:[
+  'Сравнишь **два варианта первичной упаковки** для одного продукта.',
+  'Определять, от каких внешних воздействий нужно защитить продукт.',
+  'Сопоставлять свойства материалов с требованиями к хранению и производству.',
+  'Обосновывать выбор упаковки и отмечать, что еще нужно проверить.'
+ ],
+ reporting:[
+  'Подготовишь **рекомендацию для продуктовой команды** по результатам исследования.',
+  'Отделять наблюдения от их возможных объяснений.',
+  'Выбирать данные и графики, которые помогают ответить на вопрос команды.',
+  'Формулировать следующий шаг с учетом ограничений исследования.'
+ ],
+ protocols:[
+  'Составишь **план исследования**, который сможет воспроизвести коллега.',
+  'Связывать исследовательский вопрос с выбором метода.',
+  'Описывать условия сравнения и порядок сбора данных.',
+  'Заранее задавать критерии качества результатов.'
+ ],
+ availability:[
+  'Разберешь, **почему товара нет на полке**, даже если в системе числится остаток.',
+  'Сопоставлять данные о продажах, запасах и поставках.',
+  'Определять, на каком этапе возникла задержка.',
+  'Выбирать действие для восстановления доступности товара и проверять его эффект.'
+ ],
+ sourcing:[
+  'Подготовишь **план переговоров с поставщиком** перед обсуждением новых условий.',
+  'Сравнивать предложения по стоимости, качеству и срокам поставки.',
+  'Выделять обязательные условия и вопросы, по которым возможен компромисс.',
+  'Фиксировать договоренности, сроки и ответственных.'
+ ],
+ brand:[
+  'На примере покупательского поведения разберешь, **что стоит за выбором бренда**.',
+  'Выделять в ответах потребителей ситуации, мотивы и препятствия для покупки.',
+  'Формулировать предположение о потребности аудитории.',
+  'Задавать исследовательский вопрос, который позволит проверить это предположение.'
+ ],
+ 'cmi-research':[
+  'Подберешь **метод исследования** под конкретный вопрос о покупателях.',
+  'Определять, когда полезнее провести интервью, а когда подойдет опрос.',
+  'Проверять, представлена ли в выборке нужная аудитория.',
+  'Оценивать, на каких потребителей можно распространить выводы.'
+ ],
+ talent:[
+  'Подготовишься к **обсуждению карьерных интересов сотрудника**.',
+  'Выяснять, какие задачи сотрудник хотел бы освоить и почему.',
+  'Подбирать проект, в котором можно попробовать новую роль.',
+  'Определять, по каким признакам вы вместе оцените прогресс.'
+ ],
+ comms:[
+  'Составишь **план сообщения об изменениях** для нескольких аудиторий.',
+  'Выделять главное для каждой группы получателей.',
+  'Выбирать канал и время для сообщения.',
+  'Формулировать ожидаемое действие и проверять, как коллеги поняли информацию.'
+ ],
+ risk:[
+  'Составишь **карту рисков** перед запуском проекта.',
+  'Описывать, какое событие может повлиять на сроки или результат.',
+  'Сравнивать риски по вероятности и масштабу последствий.',
+  'Определять, по каким признакам можно вовремя заметить проблему.'
+ ],
+ 'finance-basics':[
+  'На примере бюджета команды разберешь, **как рабочие решения влияют на финансовые показатели**.',
+  'Находить выручку, расходы и прибыль в отчете.',
+  'Сравнивать плановые показатели с фактическими.',
+  'Объяснять, за счет чего возникло отклонение от бюджета.'
+ ],
+ data:[
+  'Пройдешь путь **от исходных файлов до первого отчета в Power BI**.',
+  'Объединять таблицы с помощью *Power Query* и проверять качество данных.',
+  'Подбирать график под вопрос, на который должен ответить отчет.',
+  'Настраивать фильтры для сравнения показателей за разные периоды.'
+ ],
+ faq:[
+  'Разберешься, **где искать обучение в Mars University**, на примере двух задач.',
+  'Находить конкретный материал в Каталоге по названию или компетенции.',
+  'Выбирать направление в Навигаторе и переходить от темы к подходящей подборке.'
+ ],
+ 'manager-guide':[
+  'Составишь **план встречи с сотрудником** о выборе обучения.',
+  'Выяснять, какую рабочую задачу сотрудник хочет научиться решать.',
+  'Вместе выбирать материал и способ применить новые знания в проекте.',
+  'Обсуждать на следующей встрече, что получилось и где нужна поддержка.'
+ ],
+ 'auto-c-visual':[
+  'Попробуешь **показать одни и те же данные разными способами** и выбрать самый понятный для команды.',
+  'Выбирать между линейным графиком, столбчатой диаграммой и таблицей.',
+  'Настраивать шкалы и подписи, чтобы не искажать сравнение.',
+  'Выделять главное на странице отчета в *Power BI*.'
+ ]
+};
+
 // Two illustrative assignments from the plan reference.
 for(const [id,name,type,description] of [
  ['commercial-framework','Mars University Commercial Capability Framework GLOBAL 2024','Статья','Познакомься с моделью профессиональных компетенций Commercial.'],
@@ -1487,9 +1710,19 @@ function coverProfile(entity){
 }
 // Keep the bundled sample artwork stable when a collection moves between themes.
 const sampleCovers=new Map(collections.filter(c=>c.competence).map(c=>[c.id,coverProfile(c)]));
+function seedLearningOutcomes(){
+ for(const c of collections){
+  if(!Object.hasOwn(demoLearningOutcomes,c.id))continue;
+  const existing=c.fullDescription?.trim();
+  if(existing&&existing!==c.description?.trim())continue;
+  const [intro,...items]=demoLearningOutcomes[c.id];
+  c.fullDescription=[intro,...items.map(item=>'- '+item)].join('\n');
+ }
+}
+seedLearningOutcomes();
 const demoInitial=JSON.stringify({themes,collections,materials,navigationSettings,directoryData});
 let adminStorageError='';
-try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1,2,3,4,5,6,7,8,9,10].includes(stored?.version)){// Restore shared file data as independent cover values, including after a theme was removed.
+try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1,2,3,4,5,6,7,8,9,10,11].includes(stored?.version)){// Restore shared file data as independent cover values, including after a theme was removed.
  for(const item of [...stored.themes,...stored.collections]){
   if(typeof item.cover==='number')item.cover=stored.coverFiles?.[item.cover]||'';
  }
@@ -1529,6 +1762,7 @@ try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1
  if(stored.version<8)upgradePlacementRules();
  if(stored.version<9)upgradeBranches(stored.version);
  if(stored.version<10)seedUngroupedExamples();
+ if(stored.version<11)seedLearningOutcomes();
  // Legacy rules needed functions only while converting to group branches.
  const initialDirectory=JSON.parse(demoInitial).directoryData;
  for(const scale of directoryData.scales){
@@ -1634,7 +1868,7 @@ function persistAdmin(){
    }
    return {...item,cover:index.get(item.cover)};
   }
-  localStorage.setItem(adminStorageKey,JSON.stringify({version:10,themes:themes.map(pack),collections:collections.map(pack),coverFiles,materials,navigationSettings,directoryData}));
+  localStorage.setItem(adminStorageKey,JSON.stringify({version:11,themes:themes.map(pack),collections:collections.map(pack),coverFiles,materials,navigationSettings,directoryData}));
   adminStorageError='';return true;}catch(e){adminStorageError='Изменения действуют в этой вкладке, но не сохранены после перезагрузки: недостаточно места в браузере. Уменьшите обложку.';return false;}}
 function themeChildren(id=null){return themes.filter(t=>t.parent===id).sort((a,b)=>a.order-b.order);}
 function collectionPlacements(c){
@@ -1930,7 +2164,8 @@ function updateFavoriteAudience(){
 }
 function collectionDetails(c,tab){
  const themesList=collectionPlacements(c).map(id=>`<a href="#/theme/${id}">${esc(themes.find(t=>t.id===id)?.name||'')}</a>`).join('');
- const info=`<h2>Чему ты научишься</h2><div class="rich-content">${richText(c.fullDescription||c.description)}</div>`;
+ const outcomes=c.fullDescription?.trim();
+ const info=outcomes&&outcomes!==c.description?.trim()?`<h2>Чему ты научишься</h2><div class="rich-content">${richText(outcomes)}</div>`:'';
  return `<section class="about-panel"><div>${tab==='comments'?'<div id="collection-feedback"></div>':info}</div>
   <aside><div>Темы подборки</div>${themesList}<div id="collection-audience">${collectionAudience(c.id)}</div></aside></section>`;
 }
@@ -2922,11 +3157,49 @@ function saveCompilation(draft){
  if(i<0)collections.push(c);else collections[i]=c;
  refreshCollectionContext();persistAdmin();return '';
 }
+// Store the same text syntax as the other prototype editors, never pasted HTML.
+function outcomeText(editor){
+ function serialize(node){
+  if(node.nodeType===3)return node.data.replace(/\u00a0/g,' ');
+  const text=Array.from(node.childNodes,serialize).join('');
+  switch(node.nodeName){
+   case 'STRONG':case 'B':return text?'**'+text+'**':'';
+   case 'EM':case 'I':return text?'*'+text+'*':'';
+   case 'BR':return '\n';
+   case 'LI':return '- '+text.trim()+'\n';
+   case 'H3':return '## '+text.trim()+'\n';
+   case 'P':case 'DIV':return text+'\n';
+   default:return text;
+  }
+ }
+ return editor.innerText.trim()?serialize(editor).trim():'';
+}
+function OutcomeEditor({initialText,onChange}){
+ const h=React.createElement,editor=React.useRef(null);
+ React.useLayoutEffect(()=>{editor.current.innerHTML=initialText?richText(initialText):'';},[]);
+ function format(command){
+  editor.current.focus();
+  const heading=document.queryCommandValue('formatBlock').toLowerCase()==='h3';
+  if(command==='insertUnorderedList'&&heading)document.execCommand('formatBlock',false,'p');
+  if(command==='formatBlock'&&document.queryCommandState('insertUnorderedList'))document.execCommand('insertUnorderedList');
+  document.execCommand(command,false,command==='formatBlock'?(heading?'p':'h3'):null);
+  onChange(outcomeText(editor.current));
+ }
+ const actions=[['BoldOutlined','Жирный','bold'],['ItalicOutlined','Курсив','italic'],['UnorderedListOutlined','Список','insertUnorderedList'],['FontSizeOutlined','Подзаголовок','formatBlock']];
+ return h('div',{className:'comp-rich'},
+  h('div',{className:'comp-rich-tools'},...actions.map(([kind,label,command])=>
+   h(antd.Button,{key:kind,type:'text',size:'small',title:label,'aria-label':label,icon:h(window.icons[kind]),
+    onMouseDown:e=>e.preventDefault(),onClick:()=>format(command)}))),
+  h('div',{ref:editor,id:'comp-full',className:'comp-outcomes',role:'textbox',contentEditable:true,'aria-multiline':true,
+   'aria-label':'Чему учит подборка',onInput:e=>onChange(outcomeText(e.currentTarget)),
+   onPaste:e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))},
+   onDrop:e=>e.preventDefault()}));
+}
 function CompilationEditor({record}){
  const {createElement:h,useState,useRef}=React;
  const {Button,Input,Select,Modal,Tree,Checkbox,Tag,Alert,App,Empty}=antd;
  const {modal:confirmModal}=App.useApp();
- const [c,set]=useState(()=>record?{...structuredClone(record),fullDescription:record.fullDescription||(record.competence?'':record.description)}:newCompilation(params.get('theme')));
+ const [c,set]=useState(()=>record?{...structuredClone(record),fullDescription:record.fullDescription||''}:newCompilation(params.get('theme')));
  const [picker,setPicker]=useState(''),[checked,setChecked]=useState([]),[q,query]=useState(''),[type,setType]=useState(),[error,setError]=useState(''),[loading,setLoading]=useState(false);
  const drag=useRef(null);
  function endMove(event,cancel=false){
@@ -3012,15 +3285,7 @@ function CompilationEditor({record}){
     !byRule&&h(Button,{type:'link',size:'small',onClick:()=>patch({manualThemes:c.manualThemes.filter(t=>t!==id)})},'Убрать прежнее размещение'));
   }):'Нет подходящих тем');
  const title=record?'Редактирование подборки':'Создание подборки';
- const fullText=h('div',{className:'comp-rich'},
-  h('div',{className:'comp-rich-tools'},...[['BoldOutlined','Жирный','**','**'],['ItalicOutlined','Курсив','*','*'],['UnorderedListOutlined','Список','- ',''],['FontSizeOutlined','Подзаголовок','## ','']].map(([kind,label,before,after])=>
-   h(Button,{key:kind,type:'text',size:'small',title:label,'aria-label':label,icon:icon(kind),onClick:()=>{
-    const el=document.getElementById('comp-full'),{selectionStart:a,selectionEnd:b,value:v}=el;
-    const s=v.slice(a,b)||'Текст',prefix=(after||!a||v[a-1]==='\n'?'':'\n')+before;
-    patch({fullDescription:v.slice(0,a)+prefix+s+after+v.slice(b)});
-    requestAnimationFrame(()=>{el.focus();el.setSelectionRange(a+prefix.length,a+prefix.length+s.length)});
-   }}))),
-  h(Input.TextArea,{id:'comp-full',value:c.fullDescription,placeholder:cp?'Дополнительная информация для сотрудника':'Чему научится сотрудник',rows:3,onChange:e=>patch({fullDescription:e.target.value})}));
+ const fullText=h(OutcomeEditor,{initialText:c.fullDescription,onChange:fullDescription=>patch({fullDescription})});
  const body=h('div',{className:'comp-fields'},
   cp&&h(Alert,{type:'info',showIcon:true,message:'Название и описание берутся из справочника. Материалы с этой компетенцией добавляются автоматически.'}),
   cp?field('Компетенция',h('strong',null,c.name)):field('Название',h(Input,{id:'comp-name',value:c.name,maxLength:500,placeholder:'Название подборки',onChange:e=>patch({name:e.target.value})}),'comp-name'),
