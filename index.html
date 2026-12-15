@@ -2761,18 +2761,6 @@ function initialBranches(target){
  if(!Array.isArray(saved))return keys;
  return [...new Set([...saved.filter(id=>keys.includes(id)),...themePath(target).slice(0,-1).map(t=>t.id)])];
 }
-function themeModes(t){
- const modes=[];
- if(ruleConfigured(t.rule))modes.push('Автоматически');
- if(collections.some(c=>c.manualThemes.includes(t.id)))modes.push('Вручную');
- return modes;
-}
-function ThemeTags({theme}){
- const h=React.createElement,modes=themeModes(theme);
- if(!modes.length)return null;
- return h('div',{className:'theme-tags'},modes.map(label=>
-  h(antd.Tag,{key:label,bordered:false,color:label==='Автоматически'?'blue':'default'},label)));
-}
 function InlineTheme({parent,onCreate,onCancel}){
  const {createElement:h,useState}=React,{Input,Button}=antd;
  const [name,setName]=useState(''),[error,setError]=useState('');
@@ -2840,7 +2828,7 @@ function ThemeEditorPage(){
     onClick:e=>{e.stopPropagation();method()},onKeyDown:e=>e.stopPropagation()});
   return h('div',{className:'theme-line'+(node.isTopLevel?' theme-root-line':''),'data-local-theme':t.id},
    h('span',null,t.name),
-   h(ThemeTags,{theme:t}),
+   ruleConfigured(t.rule)&&h('div',{className:'theme-tags'},h(antd.Tag,{bordered:false,color:'blue'},'Автоматически')),
    h('div',{className:'theme-line-actions'},action('PlusOutlined','Добавить подтему',()=>startChild(t.id)),
     action('EditOutlined','Редактировать тему',()=>open(t.id)),action('CloseOutlined','Удалить тему',()=>remove(t))));
  }
