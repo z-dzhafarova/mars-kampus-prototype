@@ -3031,7 +3031,8 @@ function ThemeRule({draft}){
    h('div',{className:'placement-field'},
     h('label',{htmlFor:'placement-groupIds'},'Группы компетенций'),
     h(GroupPicker,{id:'placement-groupIds',multiple:true,value:rule.groupIds,placeholder:'Выберите группы или ветки',onChange:groupIds=>update({groupIds})})),
-   h('div',{className:'placement-note'},'После сохранения в теме появится по одной подборке для каждой компетенции из выбранных групп и подгрупп. Новые компетенции и связанные с ними материалы добавятся автоматически.')),
+   h('div',{className:'placement-note'},'После сохранения система добавит в тему по одной подборке на каждую компетенцию из выбранных групп и всех их подгрупп. Если у компетенции ещё нет подборки, система создаст её даже без материалов.'),
+   h('div',{className:'placement-note'},'В подборку автоматически попадают все материалы, в которых указана эта компетенция. При изменении состава групп система обновляет список подборок в теме.')),
   !enabled&&themes.find(t=>t.id===draft.id)?.rule&&h('div',{className:'placement-disabled'},'После сохранения из темы исчезнут автоматические подборки. Ручные подборки останутся.')
  );
 }
