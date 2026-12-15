@@ -2404,14 +2404,13 @@ function mountProfile(){
  const {createElement:h,useState}=React,{createPortal}=ReactDOM,{ConfigProvider,Avatar,Button,Popover,Select}=antd;
  const {ArrowRightOutlined,RightOutlined,DownOutlined}=window.icons;
  const jump=(href,label)=>h('a',{className:'result-link',href},label,h(ArrowRightOutlined));
- function CompetencyLink({c,year}){
+ function CompetencyLink({c}){
   const [open,setOpen]=useState(false);
   if(!c)return null;
   const href=competencyHref(c.id);
   const description=c.description&&h('p',null,c.description);
-  const studied=year&&jump(historyHref(c.id,year,colleague),colleague?'Пройденные материалы коллеги':'Посмотреть пройденные материалы');
   return h(Popover,{open,onOpenChange:setOpen,trigger:['hover','focus'],mouseEnterDelay:.25,mouseLeaveDelay:.15,placement:'top',overlayClassName:'results-popup',
-    content:h('div',{className:'results-popover',onKeyDown:e=>{if(e.key==='Escape')setOpen(false)}},description,studied,jump(href,'Все материалы по компетенции'))},
+    content:h('div',{className:'results-popover',onKeyDown:e=>{if(e.key==='Escape')setOpen(false)}},description,jump(href,'Все материалы по компетенции'))},
     h('a',{className:'catalog-skill',href,'aria-label':c.name+'. Все материалы по компетенции в каталоге',onKeyDown:e=>{if(e.key==='Escape')setOpen(false)}},
      h('span',null,c.name),h(ArrowRightOutlined)));
  }
@@ -2428,7 +2427,7 @@ function mountProfile(){
      onChange:y=>setParam('year',y==='all'?'':y)})),
    !visible.length&&h('p',{className:'results-empty'},'В этом периоде нет материалов с компетенциями.'),
    visible.map(c=>h('div',{className:'results-skill-row',key:c.id},
-    h(CompetencyLink,{c,year}),
+    h(CompetencyLink,{c}),
     h('a',{className:'history-count',title:'Посмотреть пройденное',href:historyHref(c.id,year,colleague),'aria-label':c.name+': '+countText(c.count)+', посмотреть пройденное'},countText(c.count),h(RightOutlined)))),
    groups.length>limit&&h(Button,{className:'all-results',type:'link',onClick:()=>setAll(!all),'aria-expanded':all},all?'Свернуть':'Все компетенции ('+groups.length+')',h(DownOutlined)));
  }
