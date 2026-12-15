@@ -2601,7 +2601,7 @@ function profileInfo(person){
  </div>`;
 }
 function historyPath(colleague){return colleague?peerBase+'/finished':'planning/finished';}
-function historyHref(id,year,colleague=false){return url(historyPath(colleague),{year,competences:[id]});}
+function historyHref(id,year,colleague=false){return colleague?null:url(historyPath(false),{year,competences:[id]});}
 function profileTabUrl(tab,colleague){
  const year=params.get('year');
  if(!colleague)return url('my-profile',{tab,year});
@@ -2676,6 +2676,11 @@ function mountProfile(){
  }
  function Results(){
   const {groups,year,years}=learningSummary(colleague,params.get('year'));
+  function materialCount(c){
+   const href=historyHref(c.id,year,colleague),label=countText(c.count);
+   if(!href)return h('span',{className:'history-count'},label);
+   return h('a',{className:'history-count',title:'Посмотреть пройденное',href,'aria-label':c.name+': '+label+', посмотреть пройденное'},label,h(RightOutlined));
+  }
   const [all,setAll]=useState(false);
   const limit=10;
   const visible=all?groups:groups.slice(0,limit);
@@ -2688,7 +2693,7 @@ function mountProfile(){
    !visible.length&&h('p',{className:'results-empty'},'В этом периоде нет материалов с компетенциями.'),
    visible.map(c=>h('div',{className:'results-skill-row',key:c.id},
     h(CompetencyLink,{c}),
-    h('a',{className:'history-count',title:'Посмотреть пройденное',href:historyHref(c.id,year,colleague),'aria-label':c.name+': '+countText(c.count)+', посмотреть пройденное'},countText(c.count),h(RightOutlined)))),
+    materialCount(c))),
    groups.length>limit&&h(Button,{className:'all-results',type:'link',onClick:()=>setAll(!all),'aria-expanded':all},all?'Свернуть':'Все компетенции ('+groups.length+')',h(DownOutlined)));
  }
  const host=document.createElement('div');document.getElementById('app').append(host);
