@@ -2408,10 +2408,11 @@ function mountProfile(){
   const [open,setOpen]=useState(false);
   if(!c)return null;
   const href=competencyHref(c.id);
+  const catalogLabel='Найти материалы в каталоге';
   const description=c.description&&h('p',null,c.description);
   return h(Popover,{open,onOpenChange:setOpen,trigger:['hover','focus'],mouseEnterDelay:.25,mouseLeaveDelay:.15,placement:'top',overlayClassName:'results-popup',
-    content:h('div',{className:'results-popover',onKeyDown:e=>{if(e.key==='Escape')setOpen(false)}},description,jump(href,'Все материалы по компетенции'))},
-    h('a',{className:'catalog-skill',href,'aria-label':c.name+'. Все материалы по компетенции в каталоге',onKeyDown:e=>{if(e.key==='Escape')setOpen(false)}},
+    content:h('div',{className:'results-popover',onKeyDown:e=>{if(e.key==='Escape')setOpen(false)}},description,jump(href,catalogLabel))},
+    h('a',{className:'catalog-skill',href,'aria-label':c.name+'. '+catalogLabel,onKeyDown:e=>{if(e.key==='Escape')setOpen(false)}},
      h('span',null,c.name),h(ArrowRightOutlined)));
  }
  function Results(){
