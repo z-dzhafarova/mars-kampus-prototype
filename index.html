@@ -359,6 +359,9 @@ select{font:inherit;color:inherit;cursor:pointer}h2{font-size:20px;line-height:2
 .cloud-directory-modal .ant-input,.cloud-directory-modal .ant-input-affix-wrapper{padding-inline:15px}
 .cloud-directory-modal .ant-input-affix-wrapper .ant-input{padding:0}
 .cloud-directory-modal .ant-form-item-label{padding-right:0}
+.directory-group-modal .ant-form-item{margin-bottom:0}
+.directory-group-modal .ant-form-item-row>.ant-form-item-label{padding:0 0 4px;line-height:20px}
+.directory-group-modal .ant-form-item-label>label{height:auto;line-height:20px;margin:0}
 .cloud-directory-modal .ant-select-selector{padding-inline:15px!important}
 .cloud-directory-modal .ant-select-multiple .ant-select-selector{padding-inline:3px 14px!important}
 .directory-level-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.directory-level-toolbar>div{display:flex;gap:8px}.directory-level-toolbar .ant-btn{padding-inline:30px}
@@ -2215,7 +2218,7 @@ const directoryIcons={
 const directoryLabels={groups:'Группы компетенций',competencies:'Компетенции',skills:'Навыки',scales:'Шкалы'};
 const marsAntTheme={"colorPrimary": "#08009f", "colorSuccess": "#73d13d", "colorWarning": "#faad14", "colorWarningBg": "#fffbe6", "colorWarningBorder": "#ffe58f", "colorError": "#f5222d", "colorBgBase": "#fff", "fontFamily": "Montserrat, Arial, sans-serif", "fontSize": 14, "borderRadius": 8, "colorLink": "#08009f", "wireframe": true, "marginXXS": 5, "paddingSM": 5, "sizeStep": 6, "sizeUnit": 6, "paddingXXS": 10, "marginSM": 10, "margin": 10, "lineHeight": 1.5714285714285714, "padding": 16};
 // A branch is an explicit choice. Checking all current siblings must not silently select their parent.
-function GroupPicker({value,onChange,data=directoryData,multiple=false,leaf=false,moving=false,moveId,compact=false,...props}){
+function GroupPicker({value,onChange,data=directoryData,multiple=false,leaf=false,compact=false,...props}){
  const h=React.createElement;
  const ids=multiple?(value||[]):value?[value]:[];
  const label=id=>{
@@ -2227,7 +2230,7 @@ function GroupPicker({value,onChange,data=directoryData,multiple=false,leaf=fals
  const tree=parent=>groupChildren(parent,data).map(g=>{
   const children=tree(g.id);
   const covered=multiple&&groupPath(g.id,data).slice(0,-1).some(p=>ids.includes(p.id));
-  const blocked=leaf&&children.length||moving&&groupMoveError(moveId,g.id,data);
+  const blocked=leaf&&children.length>0;
   return {value:g.id,title:g.name,label:label(g.id),children,selectable:!blocked&&!covered,
    disabled:!!blocked||covered,disableCheckbox:covered,className:covered?'branch-covered':''};
  });
@@ -2261,9 +2264,8 @@ function createMarsDirectories(){
  const selectProps={allowClear:true,showSearch:true,optionFilterProp:'label'};
  function NameDialog({kind,record,onSave,onClose}){
   const [form]=Form.useForm(),skill=kind==='skills',editing=!!record.id;
-  return h(Modal,{open:true,width:520,className:'cloud-directory-modal cloud-directory-name-modal',title:names[kind][editing?2:1],onCancel:onClose,onOk:()=>form.submit(),okText:editing?'Сохранить':'Добавить',cancelText:'Отмена'},
-   h(Form,{form,name:'directory-name',layout:'vertical',initialValues:record,onFinish:v=>onSave({...record,...v,name:v.name.trim()})},
-    !skill&&h(Form.Item,{name:'parent',label:'Родительская группа'},h(GroupPicker,{moving:true,moveId:record.id,placeholder:'Верхний уровень','aria-label':'Родительская группа'})),
+  return h(Modal,{open:true,width:520,className:'cloud-directory-modal cloud-directory-name-modal'+(skill?'':' directory-group-modal'),title:names[kind][editing?2:1],onCancel:onClose,onOk:()=>form.submit(),okText:editing?'Сохранить':'Добавить',cancelText:'Отмена'},
+   h(Form,{form,name:'directory-name',layout:'vertical',initialValues:{name:record.name},onFinish:v=>onSave({...record,name:v.name.trim()})},
     h(Form.Item,{name:'name',label:skill?'Введите новый навык':'Название группы',rules:[...required(skill?'Введите новый навык':'Введите название группы'),...(skill?[{min:2,message:'Минимальная длина — 2 символа'},{validator:(_,v)=>v?.includes(';')?Promise.reject(new Error('Символ «;» недопустим')):Promise.resolve()}]:[])]},h(Input,{autoComplete:'off',showCount:true,maxLength:skill?500:50,placeholder:skill?'Введите новый навык':'Введите название группы'}))));
  }
  function CompetenceEditor({record,data,onSave,onClose,backLabel='К компетенциям'}){
@@ -2357,7 +2359,10 @@ function createMarsDirectories(){
   function save(kind,item){
    const record={...item,id:item.id||crypto.randomUUID()};
    if(kind==='competencies'&&data.competencies.some(c=>c.id!==record.id&&norm(c.name)===norm(record.name)))return message.error('Компетенция с таким названием уже есть.');
-   const next={...data,[kind]:item.id?data[kind].map(x=>x.id===item.id?record:x):[...data[kind],record]};
+   const rows=data[kind];
+   const nextRows=item.id?rows.map(x=>x.id===item.id?record:x)
+    :kind==='groups'?[record,...rows]:[...rows,record];
+   const next={...data,[kind]:nextRows};
    if(!persist(next))return;
    openPath(kind==='groups'?record.parent:record.groupId);
    setEditor(null);setFilter({});setQuery({});message.success('Сохранено');
