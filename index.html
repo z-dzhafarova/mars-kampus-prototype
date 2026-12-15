@@ -2675,7 +2675,7 @@ function CompilationEditor({record}){
  }
  function upload(e){
   const file=e.target.files[0];e.target.value='';if(!file)return;
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10485760){setError('Выберите PNG, JPG или WebP до 10 МБ.');return}
+  if(!['image/jpeg','image/png'].includes(file.type)||file.size>10485760){setError('Выберите PNG или JPG до 10 МБ.');return}
   const reader=new FileReader();setLoading(true);
   reader.onload=()=>{patch({cover:reader.result,coverName:file.name});setLoading(false)};
   reader.onerror=()=>{setLoading(false);setError('Не удалось прочитать обложку.')};reader.readAsDataURL(file);
@@ -2721,7 +2721,7 @@ function CompilationEditor({record}){
     c.manualThemes.length>0&&h('div',{className:'comp-tags'},...c.manualThemes.map(id=>h(Tag,{key:id,closable:true,title:themePath(id).map(t=>t.name).join(' / '),onClose:()=>patch({manualThemes:c.manualThemes.filter(x=>x!==id)})},themes.find(t=>t.id===id)?.name)))),'comp-themes'),
   field('Обложка',h(React.Fragment,null,h('div',{className:'comp-upload'},
    h(Button,{id:'comp-upload',type:'primary',icon:icon('UploadOutlined'),loading,onClick:()=>document.getElementById('comp-image').click()},cp?'Заменить обложку':'Выберите обложку'),
-   h('input',{hidden:true,type:'file',id:'comp-image',accept:'image/png,image/jpeg,image/webp',onChange:upload}),h('span',null,'Максимальный размер файла: 10 МБ')),
+   h('input',{hidden:true,type:'file',id:'comp-image',accept:'image/png,image/jpeg',onChange:upload}),h('span',null,'PNG, JPG · до 10 МБ')),
    cover&&h('div',{className:'comp-image-preview'},h('div',{title:c.coverName||'Обложка',dangerouslySetInnerHTML:{__html:artwork(c)}}),
     (!cp||c.cover)&&h(Button,{type:'primary',danger:true,shape:'circle',size:'small',title:cp?'Вернуть стандартную обложку':'Удалить файл','aria-label':cp?'Вернуть стандартную обложку':'Удалить файл',icon:icon('CloseOutlined'),onClick:()=>patch({cover:'',coverName:'',coverRemoved:true})})),
    cp&&h('div',{className:'comp-hint'},'Обложка этой подборки одинакова во всех темах.')), 'comp-upload'),
@@ -2973,10 +2973,10 @@ function themeAppearance(d){
  return `<div class="a-field theme-icon-field">
   <span>Иконка темы</span>
   <div class="icon-setting"><span id="theme-icon-sample">${themeIcon(d,22)}</span>
-   <label class="upload-button button secondary">${ico('image',16)}<span id="icon-button-name">${d.iconImage?'Заменить иконку':'Загрузить иконку'}</span><input id="theme-icon-file" type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp"></label>
+   <label class="upload-button button secondary">${ico('image',16)}<span id="icon-button-name">${d.iconImage?'Заменить иконку':'Загрузить иконку'}</span><input id="theme-icon-file" type="file" accept="image/svg+xml,image/png,image/jpeg"></label>
    <button type="button" class="text-link" data-remove-icon ${d.iconImage?'':'hidden'}>Вернуть стандартную</button>
   </div>
-  <small>В меню и рядом с названием темы · SVG, PNG, JPG, WebP до 10 МБ</small>
+  <small>В меню и рядом с названием темы · SVG, PNG, JPG до 10 МБ</small>
   <span id="theme-icon-error" role="alert"></span>
  </div>
  <div class="a-field theme-cover-field">
@@ -2984,9 +2984,9 @@ function themeAppearance(d){
   <div class="theme-cover-setting">
    <div id="theme-art-preview">${themeCoverPreview(d)}</div>
    <div class="theme-cover-actions">
-    <label class="upload-button button secondary">${ico('image',16)}<span id="cover-button-name">${d.cover?'Заменить обложку':'Загрузить обложку'}</span><input id="theme-cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <label class="upload-button button secondary">${ico('image',16)}<span id="cover-button-name">${d.cover?'Заменить обложку':'Загрузить обложку'}</span><input id="theme-cover" type="file" accept="image/png,image/jpeg"></label>
     <button type="button" class="text-link" data-remove-cover ${d.cover?'':'hidden'}>${d.parent?'Удалить обложку':'Вернуть обложку Mars'}</button>
-    <small>PNG, JPG, WebP · до 10 МБ</small>
+    <small>PNG, JPG · до 10 МБ</small>
    </div>
   </div>
   <small>Обложка отображается на карточке темы и копируется в автоматические подборки при их создании. У существующих подборок обложка не изменится.</small>
@@ -3004,8 +3004,8 @@ async function uploadThemeIcon(input){
  if(!file||!draft)return;
  input.value='';
  const error=document.getElementById('theme-icon-error');
- if(!['image/svg+xml','image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024){
-  error.textContent='Выберите SVG, PNG, JPG или WebP размером до 10 МБ.';
+ if(!['image/svg+xml','image/png','image/jpeg'].includes(file.type)||file.size>10*1024*1024){
+  error.textContent='Выберите SVG, PNG или JPG размером до 10 МБ.';
   return;
  }
  const src=URL.createObjectURL(file);
@@ -3061,7 +3061,7 @@ function ThemeRule({draft}){
 function readThemeForm(){if(!themeDraft)return;Object.assign(themeDraft,{name:document.getElementById('theme-name').value.trim(),description:document.getElementById('theme-description').value,en:document.getElementById('theme-subtitle').value.trim()});}
 function editMaterialLinks(id){materialLinkReturn=id;const m=materials.find(x=>x.id===id);modal('Компетенции материала',`<form id="material-links-form"><h3>${esc(m.name)}</h3><p class="a-help">Демонстрация изменения связей в карточке материала. Сохранение пересчитает все автоподборки, в том числе закрепления.</p><input id="material-links-search" type="search" placeholder="Найти компетенцию" aria-label="Найти компетенцию материала"><div class="a-choice-list material-links-list">${competencies.map(cp=>`<label data-link-name="${esc(cp.name.toLowerCase())}"><input type="checkbox" name="links" value="${cp.id}" ${m.competencies.includes(cp.id)?'checked':''}><span>${esc(cp.name)}</span></label>`).join('')}</div><div class="a-form-actions"><button class="button primary">Сохранить связи материала</button><button type="button" class="button secondary modal-close-action">Отменить</button></div></form>`);document.querySelector('.modal').classList.add('admin-modal');}
 function fieldError(text){const el=document.querySelector('#overlay-root .a-form-error')||document.querySelector('.a-form-error');if(el){el.textContent=text;el.scrollIntoView({block:'nearest'});}else toast(text);}
-function uploadCover(file,target){if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024){fieldError('Выберите PNG, JPG или WebP размером до 10 МБ.');return;}const reader=new FileReader(),save=document.getElementById('drawer-save');
+function uploadCover(file,target){if(!file)return;if(!['image/png','image/jpeg'].includes(file.type)||file.size>10*1024*1024){fieldError('Выберите PNG или JPG размером до 10 МБ.');return;}const reader=new FileReader(),save=document.getElementById('drawer-save');
  save.disabled=true;
  reader.onload=()=>{if(target===themeDraft){target.cover=reader.result;refreshThemeCover()}};
  reader.onerror=()=>{if(target===themeDraft)fieldError('Не удалось загрузить обложку.')};
