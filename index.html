@@ -602,7 +602,7 @@ select{font:inherit;color:inherit;cursor:pointer}h2{font-size:20px;line-height:2
 .theme-tile .eyebrow,.theme-tile h2{overflow-wrap:anywhere}
 #theme-form .rich-tools button:last-child{margin-left:0;font:inherit;color:inherit}
 .icon-setting,.theme-cover-setting{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
-.theme-icon-field small,.theme-cover-actions small{color:var(--secondary);font-size:12px;line-height:18px}
+.theme-icon-field small,.theme-cover-field small{color:var(--secondary);font-size:12px;line-height:18px}
 .theme-icon-image{object-fit:contain;flex:none;display:block}
 .theme-heading h1 .theme-icon-image,.branch-grid .theme-tile h2 .theme-icon-image{width:1em;height:1em;margin-top:.11em}
 .icon-setting .upload-button{width:fit-content;max-width:100%;overflow:hidden}
@@ -610,7 +610,6 @@ select{font:inherit;color:inherit;cursor:pointer}h2{font-size:20px;line-height:2
 #theme-form .icon-setting [hidden]{display:none}
 #theme-icon-error:empty{display:none}
 #theme-icon-error{color:#cf1322;font-size:13px}
-#theme-form #theme-icon{width:195px;max-width:calc(100% - 56px);margin:0}
 #theme-icon-sample{width:36px;height:36px;background:#f1f2ff;color:var(--blue);display:grid;place-items:center;border-radius:8px}
 #theme-form .theme-cover-setting #theme-art-preview{width:min(168px,100%);border-radius:6px;flex:none}
 #theme-form #theme-art-preview .no-theme-cover{background:#fafafa;border:1px dashed #d9d9d9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#707070;font-size:12px;border-radius:6px}
@@ -639,8 +638,8 @@ select{font:inherit;color:inherit;cursor:pointer}h2{font-size:20px;line-height:2
 .profile-stats a:hover,.profile-stats a:hover svg{color:var(--blue)}
 .learning-profile .learning-profile-tabs{margin-top:40px}
 .learning-profile .learning-profile-content{padding-top:16px}
-.profile-info{width:75%;min-width:0}
-.profile-info h2{font-size:20px;line-height:1.2;font-weight:400;margin:0}
+.profile-info,#learner-results{width:75%;min-width:0}
+.profile-info h2,#learner-results h2{font-size:20px;line-height:1.2;font-weight:400;margin:0}
 .profile-info>section,.profile-custom{margin-bottom:30px}
 .profile-info>section p,.profile-custom{font-size:16px;font-weight:300;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .profile-info>section p{margin:10px 0 0}
@@ -676,8 +675,8 @@ a.catalog-skill:is(:hover,:focus-visible),.detail-chips a.catalog-skill:is(:hove
  .profile-stats>*{font-size:13px}
  .profile-stats a{color:var(--blue)}
  .learning-profile .learning-profile-tabs{margin-top:20px}
- .profile-info{width:100%}
- .profile-info h2{font-size:16px;line-height:24px}
+ .profile-info,#learner-results{width:100%}
+ .profile-info h2,#learner-results h2{font-size:16px;line-height:24px}
  .profile-info>section,.profile-custom{margin-bottom:22px}
 }
 @media(max-width:650px){
@@ -1235,8 +1234,10 @@ function syncAutomaticCollections(){
  for(const row of directoryData.competencies){
   let col=existing.get(row.id);
   if(!col){
-   if(!matchingThemes(row).length)continue;
-   col={id:'auto-'+row.id,competence:row.id,manualThemes:[],manualMaterials:[],pins:[],hidden:false,cover:'',keywords:''};
+   // Snapshot the first matching theme only when creating this collection.
+   const source=themes.find(t=>matchesRule(row,t.rule));
+   if(!source)continue;
+   col={id:'auto-'+row.id,competence:row.id,manualThemes:[],manualMaterials:[],pins:[],hidden:false,cover:safeMediaUrl(source.cover),keywords:''};
    collections.push(col);
   }
   const cp=byId.get(row.id);
@@ -1293,9 +1294,27 @@ function relocateTheme(id,target,position){
  refreshCollectionContext();persistAdmin();return '';
 }
 syncDirectory();
+function coverProfile(entity){
+ const c=entity.collection?collections.find(x=>x.id===entity.collection):collections.find(x=>x.id===entity.id);
+ const theme=themes.find(x=>x.id===entity.id)||themes.find(x=>x.id===(c?.theme||entity.theme));
+ const path=themePath(theme?.id),ids=path.map(t=>t.id),root=path[0]?.id||entity.root;
+ let photo='team',label=theme?.name||'Mars University';
+ if(root==='essentials'){photo=ids.includes('culture')||theme?.id==='essentials'?'workplace':'team';label=theme?.id==='essentials'?'Mars Essentials':theme?.name||'Mars Essentials';}
+ if(root==='leadership'){photo='team';label=ids.includes('glm')?'GLM capabilities':'Leadership';}
+ if(root==='functional'){const fn=path.find(t=>t.parent==='functional');label=fn?.name||'Functional Learning';photo=!fn||ids.includes('rd')?'science':ids.some(x=>['finance','digital','sales','legal','cmi'].includes(x))?'data':ids.includes('po')||ids.includes('marketing')||ids.includes('ca')?'team':'workplace';}
+ if(root==='communications'){photo='data';label='Learning Support';}
+ if(entity.id==='teams'){photo='data';label='Digital';}
+ return {photo,label};
+}
+// Keep the bundled sample artwork stable when a collection moves between themes.
+const sampleCovers=new Map(collections.filter(c=>c.competence).map(c=>[c.id,coverProfile(c)]));
 const demoInitial=JSON.stringify({themes,collections,materials,navigationSettings,directoryData});
 let adminStorageError='';
-try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1,2,3,4,5,6,7,8,9].includes(stored?.version)){themes.splice(0,themes.length,...stored.themes);collections.splice(0,collections.length,...stored.collections);materials.splice(0,materials.length,...stored.materials);if(stored.directoryData)directoryData=stored.directoryData;
+try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1,2,3,4,5,6,7,8,9].includes(stored?.version)){// Restore shared file data as independent cover values, including after a theme was removed.
+ for(const item of [...stored.themes,...stored.collections]){
+  if(typeof item.cover==='number')item.cover=stored.coverFiles?.[item.cover]||'';
+ }
+ themes.splice(0,themes.length,...stored.themes);collections.splice(0,collections.length,...stored.collections);materials.splice(0,materials.length,...stored.materials);if(stored.directoryData)directoryData=stored.directoryData;
  for(const field of ['instructionTitle','instructionText','instructionRevision','videoName','videoKey'])if(stored.navigationSettings?.[field]!=null)navigationSettings[field]=stored.navigationSettings[field];
  if(stored.version<3){
   seedBranchExamples();
@@ -1423,7 +1442,20 @@ function upgradeBranches(version){
   t.rule=roots.length?{groupIds:roots}:null;
  }
 }
-function persistAdmin(){try{localStorage.setItem(adminStorageKey,JSON.stringify({version:9,themes,collections,materials,navigationSettings,directoryData}));adminStorageError='';return true;}catch(e){adminStorageError='Изменения действуют в этой вкладке, но не сохранены после перезагрузки: недостаточно места в браузере. Уменьшите обложку.';return false;}}
+function persistAdmin(){
+ try{
+  // Count a shared upload only once against the browser's storage quota.
+  const coverFiles=[],index=new Map();
+  function pack(item){
+   if(!item.cover)return item;
+   if(!index.has(item.cover)){
+    index.set(item.cover,coverFiles.length);
+    coverFiles.push(item.cover);
+   }
+   return {...item,cover:index.get(item.cover)};
+  }
+  localStorage.setItem(adminStorageKey,JSON.stringify({version:9,themes:themes.map(pack),collections:collections.map(pack),coverFiles,materials,navigationSettings,directoryData}));
+  adminStorageError='';return true;}catch(e){adminStorageError='Изменения действуют в этой вкладке, но не сохранены после перезагрузки: недостаточно места в браузере. Уменьшите обложку.';return false;}}
 function themeChildren(id=null){return themes.filter(t=>t.parent===id).sort((a,b)=>a.order-b.order);}
 function collectionPlacements(c){
  const cp=c.competence&&directoryData.competencies.find(x=>x.id===c.competence);
@@ -1458,20 +1490,10 @@ function clearInstructionAcknowledgement(){instructionSeenRevision=null;try{loca
 const A='assets/';
 /* Demo cover templates inspired by the supplied Mars screenshots. */
 function assetUrl(name){return typeof embeddedAssets!=='undefined'?embeddedAssets[name]:A+name;}
-function coverProfile(entity){
- const c=entity.collection?collections.find(x=>x.id===entity.collection):collections.find(x=>x.id===entity.id);
- const theme=themes.find(x=>x.id===entity.id)||themes.find(x=>x.id===(c?.theme||entity.theme));
- const path=themePath(theme?.id),ids=path.map(t=>t.id),root=path[0]?.id||entity.root;
- let photo='team',label=theme?.name||'Mars University';
- if(root==='essentials'){photo=ids.includes('culture')||theme?.id==='essentials'?'workplace':'team';label=theme?.id==='essentials'?'Mars Essentials':theme?.name||'Mars Essentials';}
- if(root==='leadership'){photo='team';label=ids.includes('glm')?'GLM capabilities':'Leadership';}
- if(root==='functional'){const fn=path.find(t=>t.parent==='functional');label=fn?.name||'Functional Learning';photo=!fn||ids.includes('rd')?'science':ids.some(x=>['finance','digital','sales','legal','cmi'].includes(x))?'data':ids.includes('po')||ids.includes('marketing')||ids.includes('ca')?'team':'workplace';}
- if(root==='communications'){photo='data';label='Learning Support';}
- if(entity.id==='teams'){photo='data';label='Digital';}
- return {photo,label};
-}
 function coverLogo(){return '<span class="cover-logo"><span>MU</span><strong><i>K</i>AMPUS</strong></span>';}
-function brandCover(entity){const p=coverProfile(entity);return `<div class="brand-cover" aria-hidden="true">${coverLogo()}<span class="brand-cover-label">${esc(p.label)}</span><img class="brand-photo" src="${assetUrl('mars-'+p.photo+'.jpg')}" alt="" loading="lazy"></div>`;}
+function brandCover(entity){
+ const p=entity.competence?(sampleCovers.get(entity.id)||{photo:'team',label:'Mars University'}):coverProfile(entity);
+ return `<div class="brand-cover" aria-hidden="true">${coverLogo()}<span class="brand-cover-label">${esc(p.label)}</span><img class="brand-photo" src="${assetUrl('mars-'+p.photo+'.jpg')}" alt="" loading="lazy"></div>`;}
 function materialCover(m){if(m.planExample)return planExampleCover(m);const p=coverProfile(m),illustrated=m.root==='communications'||(m.type==='Статья'&&!['science','data'].includes(p.photo)),image=illustrated?'learning':p.photo,c=collections.find(x=>x.id===m.collection),shortTitles={uncertainty:'Работа в условиях перемен',strategy:'Стратегия',stakeholders:'Баланс интересов',category:'Категория и покупатель',pets:'Кошки и собаки',reporting:'Отчётность',protocols:'Протоколы исследований',availability:'Цепь поставок',sourcing:'Партнёрство',brand:'Потребитель',comms:'Коммуникации','cmi-research':'Изучение спроса','finance-basics':'Финансы бизнеса',essence:'Essence of Mars',principles:'Пять принципов',associate:'Быть Associate',automation:'Автоматизация рутины',maillard:'Реакция Майяра',packaging:'Первичная упаковка',faq:'FAQ по обучению','manager-guide':'Развитие команды'},title=m.id==='teams'?'MS Teams':shortTitles[c?.id]||c?.name||m.name;return `<div class="brand-cover material-brand-cover ${illustrated?'is-illustrated':'is-photographic'}" aria-hidden="true"><img class="material-brand-image" src="${assetUrl('mars-'+image+'.jpg')}" alt="" loading="lazy">${coverLogo()}<span class="material-cover-kind">${esc(m.type)}</span><span class="material-cover-title" style="font-size:${Math.min(5.5,58/Math.max(1,...title.split(/\s+/).map(w=>w.length))).toFixed(2)}cqw">${esc(title)}</span>${illustrated?'':'<span class="brand-ribbon"></span>'}</div>`;}
 
 const icons={
@@ -1997,7 +2019,8 @@ const demoColleague={
 };
 const peerBase='colleagues/'+demoColleague.id;
 const socialTabs=[['recommended','Мне порекомендовали'],['my-recommendations','Я порекомендовал'],['added','Я добавил']];
-const peerTabs=[['info','Личная информация'],...socialTabs,['colleagues-planning','Учебный план'],['finished','Пройдено']];
+const profileMainTabs=[['info','Личная информация'],['competencies','Компетенции']];
+const peerTabs=[...profileMainTabs,...socialTabs,['colleagues-planning','Учебный план'],['finished','Пройдено']];
 const socialExamples={
  own:{recommended:['data-2','strategy-1'], 'my-recommendations':['decisions-1','comms-1'],added:['teams','faq-1']},
  peer:{recommended:['develop-1','brand-2'], 'my-recommendations':['reporting-1','cmi-research-1'],added:['protocols-2','reporting-2']}
@@ -2039,7 +2062,6 @@ function profileInfo(person){
   ${person.about?`<section><h2>О себе</h2><p>${esc(person.about)}</p></section>`:''}
   ${person.manager?`<section><h2>Руководитель</h2><p>${esc(person.manager)}</p></section>`:''}
   ${fields.length?`<div class="profile-custom">${fields.map(([label,value])=>`<span>${label}: ${esc(value)}</span>`).join('')}</div>`:''}
-  <div id="learner-results"></div>
  </div>`;
 }
 function historyPath(colleague){return colleague?peerBase+'/finished':'planning/finished';}
@@ -2048,10 +2070,11 @@ function profileTabUrl(tab,colleague){
  const year=params.get('year');
  if(!colleague)return url('my-profile',{tab,year});
  const base=tab==='info'?peerBase:peerBase+'/'+tab;
- return url(base,{year:['info','finished'].includes(tab)?year:null});
+ return url(base,{year:['competencies','finished'].includes(tab)?year:null});
 }
 function profileTabContent(tab,colleague,tabs,person){
  if(tab==='info')return profileInfo(person);
+ if(tab==='competencies')return '<div id="learner-results"></div>';
  if(colleague&&tab==='finished')return historyContent(true);
  if(colleague&&tab==='colleagues-planning')return profileMaterialList(colleaguePlan(),'Учебный план');
  const ids=socialExamples[colleague?'peer':'own'][tab];
@@ -2068,7 +2091,7 @@ function profilePage(){
   ...demoUser,name:'Мария Смирнова',initials:'МС',position:'Руководитель',department:'Отдел методического развития',
   unit:'Методическое направление',manager:'Елена Власова'
  };
- const tabs=colleague?peerTabs:[['info','Личная информация'],...(demoUser.canBeMentor||demoUser.activeMentor?[['mentoring','Менторство']]:[]),...(demoUser.activeMentor?[['comments','Комментарии']]:[]),...socialTabs,['settings','Настройки']];
+ const tabs=colleague?peerTabs:[...profileMainTabs,...(demoUser.canBeMentor||demoUser.activeMentor?[['mentoring','Менторство']]:[]),...(demoUser.activeMentor?[['comments','Комментарии']]:[]),...socialTabs,['settings','Настройки']];
  const requested=colleague?profileSection:params.get('tab');
  const tab=tabs.find(([id])=>id===(requested==='recommendations'?'my-recommendations':requested))?.[0]||'info';
  const navigation=`<nav class="learning-profile-tabs" aria-label="Разделы профиля">${tabs.map(([id,name])=>{
@@ -2669,7 +2692,7 @@ function CompilationEditor({record}){
   }});
  }
  const experts=[...new Set([c.expert,...collections.map(x=>x.expert),'Алексей Морозов','Анна Соколова','Екатерина Орлова','Ирина Волкова','Михаил Белов'].filter(Boolean))];
- const cover=!!c.cover||!!record&&!c.coverRemoved;
+ const cover=!!cp||!!c.cover||!!record&&!c.coverRemoved;
  const placements=collectionPlacements(c);
  const origins=cp&&h('div',{className:'comp-origins'},
   placements.length?placements.map(id=>{
@@ -2697,10 +2720,11 @@ function CompilationEditor({record}){
   field('Тема',h(React.Fragment,null,h(Button,{id:'comp-themes',onClick:()=>showPicker('themes')},'Выбрать тему'),
     c.manualThemes.length>0&&h('div',{className:'comp-tags'},...c.manualThemes.map(id=>h(Tag,{key:id,closable:true,title:themePath(id).map(t=>t.name).join(' / '),onClose:()=>patch({manualThemes:c.manualThemes.filter(x=>x!==id)})},themes.find(t=>t.id===id)?.name)))),'comp-themes'),
   field('Обложка',h(React.Fragment,null,h('div',{className:'comp-upload'},
-   h(Button,{id:'comp-upload',type:'primary',icon:icon('UploadOutlined'),loading,onClick:()=>document.getElementById('comp-image').click()},'Выберите обложку'),
+   h(Button,{id:'comp-upload',type:'primary',icon:icon('UploadOutlined'),loading,onClick:()=>document.getElementById('comp-image').click()},cp?'Заменить обложку':'Выберите обложку'),
    h('input',{hidden:true,type:'file',id:'comp-image',accept:'image/png,image/jpeg,image/webp',onChange:upload}),h('span',null,'Максимальный размер файла: 10 МБ')),
    cover&&h('div',{className:'comp-image-preview'},h('div',{title:c.coverName||'Обложка',dangerouslySetInnerHTML:{__html:artwork(c)}}),
-    h(Button,{type:'primary',danger:true,shape:'circle',size:'small',title:'Удалить файл','aria-label':'Удалить файл',icon:icon('CloseOutlined'),onClick:()=>patch({cover:'',coverName:'',coverRemoved:true})}))), 'comp-upload'),
+    (!cp||c.cover)&&h(Button,{type:'primary',danger:true,shape:'circle',size:'small',title:cp?'Вернуть стандартную обложку':'Удалить файл','aria-label':cp?'Вернуть стандартную обложку':'Удалить файл',icon:icon('CloseOutlined'),onClick:()=>patch({cover:'',coverName:'',coverRemoved:true})})),
+   cp&&h('div',{className:'comp-hint'},'Обложка этой подборки одинакова во всех темах.')), 'comp-upload'),
   field('Эксперт',h(Select,{...selectProps,id:'comp-expert',value:c.expert||undefined,options:experts.map(name=>({value:name,label:name})),placeholder:'Имя эксперта отображается на странице подборки',onChange:expert=>patch({expert:expert||''})}),'comp-expert'),
   field('Список материалов',h(React.Fragment,null,
    !cp&&h(Button,{onClick:()=>showPicker('materials')},'Добавить материалы'),
@@ -2946,11 +2970,9 @@ function previewCollection(id){
  document.querySelector('.modal').classList.add('admin-modal');
 }
 function themeAppearance(d){
- const options=[['book','Книга'],['cup','Основы'],['mountain','Развитие'],['target','Цель'],['megaphone','Коммуникации'],['flask','Исследования'],['chart','Продажи'],['people','Люди'],['paw','Petcare'],['process','Процессы'],['laptop','Digital'],['heart','Благополучие'],['globe','Мир'],['calendar','Календарь'],['flag','Флаг'],['truck','Поставки'],['case','Партнёрства'],['scales','Право'],['coins','Финансы'],['bulb','Идеи']];
  return `<div class="a-field theme-icon-field">
   <span>Иконка темы</span>
   <div class="icon-setting"><span id="theme-icon-sample">${themeIcon(d,22)}</span>
-   <select id="theme-icon" aria-label="Иконка темы" ${d.iconImage?'hidden':''}>${options.map(([v,n])=>`<option value="${v}" ${d.icon===v?'selected':''}>${n}</option>`).join('')}</select>
    <label class="upload-button button secondary">${ico('image',16)}<span id="icon-button-name">${d.iconImage?'Заменить иконку':'Загрузить иконку'}</span><input id="theme-icon-file" type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp"></label>
    <button type="button" class="text-link" data-remove-icon ${d.iconImage?'':'hidden'}>Вернуть стандартную</button>
   </div>
@@ -2958,7 +2980,7 @@ function themeAppearance(d){
   <span id="theme-icon-error" role="alert"></span>
  </div>
  <div class="a-field theme-cover-field">
-  <span>Обложка карточки</span>
+  <span>Обложка темы</span>
   <div class="theme-cover-setting">
    <div id="theme-art-preview">${themeCoverPreview(d)}</div>
    <div class="theme-cover-actions">
@@ -2967,12 +2989,12 @@ function themeAppearance(d){
     <small>PNG, JPG, WebP · до 10 МБ</small>
    </div>
   </div>
+  <small>Обложка отображается на карточке темы и копируется в автоматические подборки при их создании. У существующих подборок обложка не изменится.</small>
  </div>`;
 }
 function refreshThemeIcon(){
  const custom=!!themeDraft.iconImage;
  document.getElementById('theme-icon-sample').innerHTML=themeIcon(themeDraft,22);
- document.getElementById('theme-icon').hidden=custom;
  document.getElementById('icon-button-name').textContent=custom?'Заменить иконку':'Загрузить иконку';
  document.querySelector('[data-remove-icon]').hidden=!custom;
  document.getElementById('theme-icon-error').textContent='';
@@ -2987,7 +3009,7 @@ async function uploadThemeIcon(input){
   return;
  }
  const src=URL.createObjectURL(file);
- const controls=document.querySelectorAll('.icon-setting input,.icon-setting button,.icon-setting select,#drawer-save');
+ const controls=document.querySelectorAll('.icon-setting input,.icon-setting button,#drawer-save');
  controls.forEach(el=>el.disabled=true);
  try{
   const img=new Image();
@@ -3036,7 +3058,7 @@ function ThemeRule({draft}){
   !enabled&&themes.find(t=>t.id===draft.id)?.rule&&h('div',{className:'placement-disabled'},'После сохранения из темы исчезнут автоматические подборки. Ручные подборки останутся.')
  );
 }
-function readThemeForm(){if(!themeDraft)return;Object.assign(themeDraft,{name:document.getElementById('theme-name').value.trim(),description:document.getElementById('theme-description').value,en:document.getElementById('theme-subtitle').value.trim(),icon:document.getElementById('theme-icon').value});}
+function readThemeForm(){if(!themeDraft)return;Object.assign(themeDraft,{name:document.getElementById('theme-name').value.trim(),description:document.getElementById('theme-description').value,en:document.getElementById('theme-subtitle').value.trim()});}
 function editMaterialLinks(id){materialLinkReturn=id;const m=materials.find(x=>x.id===id);modal('Компетенции материала',`<form id="material-links-form"><h3>${esc(m.name)}</h3><p class="a-help">Демонстрация изменения связей в карточке материала. Сохранение пересчитает все автоподборки, в том числе закрепления.</p><input id="material-links-search" type="search" placeholder="Найти компетенцию" aria-label="Найти компетенцию материала"><div class="a-choice-list material-links-list">${competencies.map(cp=>`<label data-link-name="${esc(cp.name.toLowerCase())}"><input type="checkbox" name="links" value="${cp.id}" ${m.competencies.includes(cp.id)?'checked':''}><span>${esc(cp.name)}</span></label>`).join('')}</div><div class="a-form-actions"><button class="button primary">Сохранить связи материала</button><button type="button" class="button secondary modal-close-action">Отменить</button></div></form>`);document.querySelector('.modal').classList.add('admin-modal');}
 function fieldError(text){const el=document.querySelector('#overlay-root .a-form-error')||document.querySelector('.a-form-error');if(el){el.textContent=text;el.scrollIntoView({block:'nearest'});}else toast(text);}
 function uploadCover(file,target){if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024){fieldError('Выберите PNG, JPG или WebP размером до 10 МБ.');return;}const reader=new FileReader(),save=document.getElementById('drawer-save');
@@ -3082,11 +3104,11 @@ if(e.target.id==='admin-search'){e.preventDefault();const fd=new FormData(e.targ
 if(e.target.id==='material-links-form'){e.preventDefault();const links=[...new FormData(e.target).getAll('links')],m=materials.find(x=>x.id===materialLinkReturn);const removed=updateMaterialLinks(m.id,links);persistAdmin();closeModal();render();toast(adminStorageError||(removed?'Связи обновлены. Устаревшие закрепления сняты.':'Связи материала обновлены'));}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='all-material-links-query')document.querySelectorAll('[data-material-name]').forEach(x=>x.hidden=!matches(t.value,x.dataset.materialName));if(t.id==='material-links-search')document.querySelectorAll('[data-link-name]').forEach(l=>l.hidden=!matches(t.value,l.dataset.linkName));});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='home-video')updateFileField(t.form,false);if(t.id==='theme-icon'){themeDraft.icon=t.value;refreshThemeIcon();}if(t.id==='theme-icon-file')uploadThemeIcon(t);if(t.id==='theme-cover')uploadCover(t.files[0],themeDraft);});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='home-video')updateFileField(t.form,false);if(t.id==='theme-icon-file')uploadThemeIcon(t);if(t.id==='theme-cover')uploadCover(t.files[0],themeDraft);});
 document.addEventListener('click',e=>{const t=e.target.closest('button,a');if(!t)return;
 if(t.hasAttribute('data-remove-video'))updateFileField(t.form,true);
 if(t.dataset.toggleFilter){const id=t.dataset.toggleFilter;collapsedBranches.has(id)?collapsedBranches.delete(id):collapsedBranches.add(id);document.querySelector('[data-filter-branch="'+id+'"]').hidden=collapsedBranches.has(id);t.innerHTML=ico(collapsedBranches.has(id)?'chevron':'down',12);t.setAttribute('aria-expanded',String(!collapsedBranches.has(id)));}
-if(t.hasAttribute('data-remove-icon')){delete themeDraft.iconImage;refreshThemeIcon();document.getElementById('theme-icon').focus();}
+if(t.hasAttribute('data-remove-icon')){delete themeDraft.iconImage;refreshThemeIcon();document.getElementById('theme-icon-file').focus();}
 if(t.hasAttribute('data-remove-cover')){themeDraft.cover='';document.getElementById('theme-cover').value='';refreshThemeCover();}
 if(t.dataset.previewCollection)previewCollection(t.dataset.previewCollection);if(t.hasAttribute('data-create-collection'))openCollection();if(t.dataset.editCollection)openCollection(t.dataset.editCollection);
 if(t.dataset.hideCollection){const c=collections.find(x=>x.id===t.dataset.hideCollection);c.hidden=!c.hidden;persistAdmin();render();toast(c.hidden?'Подборка скрыта для сотрудника':collectionPublished(c)?'Подборка доступна сотруднику':'Скрытие снято. Для показа нужны тема и доступные материалы.');}
