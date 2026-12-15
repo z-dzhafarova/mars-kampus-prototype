@@ -2388,8 +2388,8 @@ function createMarsDirectories(){
     if(persist(next))message.success('Группа удалена');
    }});
   }
-  const action=(title,ico,fn,reason,danger=false)=>h(Tooltip,{title:reason||title},h('span',null,
-   h(Button,{type:'text',size:'small',danger,disabled:!!reason,'aria-label':title,onClick:fn,icon:icon(ico)})));
+  const action=(title,context,ico,fn,danger=false)=>h(Tooltip,{title},h('span',null,
+   h(Button,{type:'text',size:'small',danger,'aria-label':title+' — '+context,onClick:fn,icon:icon(ico)})));
   const toggle=id=>setExpanded(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next});
   const dragProps=(kind,item)=>({
    draggable:!searching,onDragStart:e=>{e.dataTransfer.setData('text/plain',item.id);e.dataTransfer.effectAllowed='move';setDrag({kind,item})},
@@ -2413,8 +2413,8 @@ function createMarsDirectories(){
    const addGroup=()=>edit('groups',{name:'',parent:g.id});
    const addCompetence=()=>edit('competencies',{name:'',description:'',groupId:g.id,skillIds:[]});
    if(!canAddGroup&&!canAddCompetence)return null;
-   if(!canAddGroup)return action('Добавить компетенцию в '+g.name,'PlusOutlined',addCompetence);
-   if(!canAddCompetence)return action('Добавить подгруппу в '+g.name,'PlusOutlined',addGroup);
+   if(!canAddGroup)return action('Добавить компетенцию',g.name,'PlusOutlined',addCompetence);
+   if(!canAddCompetence)return action('Добавить подгруппу',g.name,'PlusOutlined',addGroup);
    const items=[
     {key:'group',label:'Добавить подгруппу',icon:icon('ApartmentOutlined'),onClick:addGroup},
     {key:'competence',label:'Добавить компетенцию',icon:icon('StarOutlined'),onClick:addCompetence}
@@ -2438,15 +2438,15 @@ function createMarsDirectories(){
       h('span',{style:{visibility:canOpen?'visible':'hidden'}},icon(open?'CaretDownOutlined':'CaretRightOutlined')),g.name),
      addToGroup(g,!items.length&&level<groupLimit,!kids.length),
      h('span',{className:'family-spacer'}),
-     action('Редактировать '+g.name,'EditOutlined',()=>edit('groups',g)),
-     action('Удалить '+g.name,'DeleteOutlined',()=>removeGroup(g),null,true)),
+     action('Редактировать группу',g.name,'EditOutlined',()=>edit('groups',g)),
+     action('Удалить группу',g.name,'DeleteOutlined',()=>removeGroup(g),true)),
     canOpen&&open&&h('ul',null,...children,...visible.map(c=>{
      const scale=data.scales.find(s=>s.id===c.scaleId);
      return h('li',{key:c.id},h('div',{...dragProps('competencies',c),className:'family-row family-competence','data-member':c.id},
       icon('HolderOutlined'),h('button',{onClick:()=>edit('competencies',c)},c.name),
       scale&&h(Tag,{color:'blue',bordered:false},scale.name),h('span',{className:'family-spacer'}),
-      action('Редактировать '+c.name,'EditOutlined',()=>edit('competencies',c)),
-      action('Убрать из группы «'+g.name+'» — '+c.name,'CloseOutlined',()=>detach(c,g))));
+      action('Редактировать компетенцию',c.name,'EditOutlined',()=>edit('competencies',c)),
+      action('Отвязать компетенцию от группы',c.name,'CloseOutlined',()=>detach(c,g))));
     })));
   }
   if(editor?.kind==='competencies')return h(CompetenceEditor,{data,record:editor.item,backLabel:'К группам компетенций',onSave:item=>save('competencies',item),onClose:()=>setEditor(null)});
