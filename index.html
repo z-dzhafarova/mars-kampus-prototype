@@ -1182,10 +1182,15 @@ function directoryError(d){
   if(d.groups.some(x=>x.id!==g.id&&x.parent===g.parent&&x.name.trim().toLowerCase()===g.name.trim().toLowerCase()))return 'Группа с таким названием уже есть на этом уровне.';
  }
  for(const c of d.competencies){
+  if(c.groupId==null)continue;
   if(!d.groups.some(g=>g.id===c.groupId)||groupChildren(c.groupId,d).length)return 'Выберите для компетенции одну группу без подгрупп.';
  }
- if(themes.some(t=>t.rule?.groupIds.some(id=>!d.groups.some(g=>g.id===id))))return 'Сначала исключите группу из правил тем.';
  return '';
+}
+function withoutGroupBranch(d,id){
+ const removed=new Set(d.groups.filter(g=>groupPath(g.id,d).some(p=>p.id===id)).map(g=>g.id));
+ return {...d,groups:d.groups.filter(g=>!removed.has(g.id)),
+  competencies:d.competencies.map(c=>removed.has(c.groupId)?{...c,groupId:null}:c)};
 }
 function seedDirectory(){
  const examples={
@@ -1241,7 +1246,6 @@ function ruleConfigured(rule){return !!rule?.groupIds?.length}
 function matchesRule(cp,rule){return !!cp&&ruleConfigured(rule)&&inBranches(cp,rule.groupIds)}
 function matchingThemes(cp){return themes.filter(t=>matchesRule(cp,t.rule))}
 function matchingCompetencies(rule){return directoryData.competencies.filter(cp=>matchesRule(cp,rule))}
-function groupInRules(id){return themes.some(t=>t.rule?.groupIds.includes(id))}
 // One persistent record across all placements. Keep pins and visibility when a rule stops matching.
 function syncAutomaticCollections(){
  const existing=new Map(collections.filter(c=>c.competence).map(c=>[c.competence,c]));
@@ -1265,9 +1269,9 @@ function seedCatalogExample(){
  for(const m of materials)if(['data-1','data-2'].includes(m.id)&&m.competencies.join()==='c-data')m.competencies.push(entry.id);
 }
 seedCatalogExample();
-function competenceInUse(id){
- return materials.some(m=>m.competencies.includes(id));
-}
+// Demo fixture for the existing career plan deletion check. Study plans are unrelated.
+const demoCareerPlanCompetences=new Set(['c-decisions']);
+const careerPlanWarning='Компетенция используется в индивидуальном плане развития (ИПР). Удалить её нельзя.';
 function syncDirectory(){
  const d=directoryData,skills=new Map([...d.skills,...d.common].map(s=>[s.id,s.name]));
  competencies.splice(0,competencies.length,...d.competencies.map(c=>{
@@ -1278,7 +1282,22 @@ function syncDirectory(){
  }));
  refreshCollectionContext();
 }
-function saveDirectory(data){const error=directoryError(data);if(error)return error;directoryData=structuredClone(data);syncDirectory();persistAdmin();return '';}
+function saveDirectory(data){
+ const error=directoryError(data);if(error)return error;
+ const removed=new Set(directoryData.competencies.map(c=>c.id));
+ for(const c of data.competencies)removed.delete(c.id);
+ if([...removed].some(id=>demoCareerPlanCompetences.has(id)))return careerPlanWarning;
+ if(removed.size){
+  for(const m of materials)m.competencies=m.competencies.filter(id=>!removed.has(id));
+ }
+ const groups=new Set(data.groups.map(g=>g.id));
+ for(const theme of themes){
+  if(!theme.rule)continue;
+  const groupIds=theme.rule.groupIds.filter(id=>groups.has(id));
+  if(groupIds.length!==theme.rule.groupIds.length)theme.rule=groupIds.length?{...theme.rule,groupIds}:null;
+ }
+ directoryData=structuredClone(data);syncDirectory();persistAdmin();return '';
+}
 function relocateTheme(id,target,position){
  const item=themes.find(t=>t.id===id),dest=themes.find(t=>t.id===target);
  if(!item||id===target||(!dest&&target!=='home'))return 'Выберите другую тему.';
@@ -1404,12 +1423,12 @@ function upgradeBranches(version){
   let id=links.includes(preferred)?preferred:links.find(id=>!groupChildren(id,d).length)||links[0];
   if(version<8&&preferred&&['family-16','family-17','family-18'].includes(preferred)&&links.includes('family-7'))id=preferred;
   if(id==='family-4'&&['family-analytics','family-visual'].includes(preferred))id=preferred;
-  if(!id||groupChildren(id,d).length){
-   const target='legacy-'+(id||'unclassified');
-   if(!d.groups.some(x=>x.id===target))d.groups.push({id:target,parent:id||null,name:id?'Общие компетенции':'Без классификации'});
+  if(id&&groupChildren(id,d).length){
+   const target='legacy-'+id;
+   if(!d.groups.some(x=>x.id===target))d.groups.push({id:target,parent:id,name:'Общие компетенции'});
    id=target;
   }
-  c.groupId=id;
+  c.groupId=id??null;
   delete c.groupIds;
  }
  for(const t of themes){
@@ -2295,7 +2314,7 @@ function createMarsDirectories(){
    else apply();
   };
   const save=v=>{
-   onSave({...record,...v,name:v.name.trim(),scaleId,skillIds:allSkillIds,skillLevels:Object.fromEntries(allSkillIds.map(id=>[id,assigned(id)]).filter(([,ids])=>ids.length))});
+   onSave({...record,...v,name:v.name.trim(),groupId:v.groupId??null,scaleId,skillIds:allSkillIds,skillLevels:Object.fromEntries(allSkillIds.map(id=>[id,assigned(id)]).filter(([,ids])=>ids.length))});
   };
   return h('div',{className:'cloud-directory-page cloud-competence-editor'},
    h(Button,{type:'link',className:'directory-editor-back',icon:icon('ArrowLeftOutlined'),onClick:close},backLabel),
@@ -2304,7 +2323,7 @@ function createMarsDirectories(){
    h(Form,{form,name:'directory-competence',labelCol:{flex:'145px'},wrapperCol:{flex:1},initialValues:{...record,isHardSkill:record.isHardSkill??false},onValuesChange:(_,values)=>setFields(values),onFinish:save},
     h(Form.Item,{name:'name',label:'Компетенция',rules:required('Введите название компетенции')},h(Input,{maxLength:100,allowClear:true,placeholder:'Введите название компетенции...'})),
     h(Form.Item,{name:'description',label:'Описание'},h(Input.TextArea,{maxLength:1000,autoSize:{minRows:3,maxRows:10},placeholder:'Введите название описания...'})),
-    h(Form.Item,{name:'groupId',label:'Группа',rules:[{required:true,message:'Выберите конечную группу'}]},h(GroupPicker,{data,leaf:true,placeholder:'Выберите группу без подгрупп','aria-label':'Группа компетенции'})),
+    h(Form.Item,{name:'groupId',label:'Группа'},h(GroupPicker,{data,leaf:true,placeholder:'Без группы','aria-label':'Группа компетенции'})),
     h(Form.Item,{label:'Шкала'},h(Select,{...selectProps,value:scaleId||undefined,onChange:changeScale,placeholder:'Выберите шкалу',options:options(data.scales),'aria-label':'Шкала компетенции'})),
     h(Form.Item,{name:'axis',label:'Категория'},h(Select,{allowClear:true,placeholder:'Не выбрана',options:['Performance','Potential'].map(value=>({value,label:value}))})),
     h(Form.Item,{name:'isHardSkill',label:' ',colon:false},h(Radio.Group,null,
@@ -2366,8 +2385,27 @@ function createMarsDirectories(){
    openPath(kind==='groups'?record.parent:record.groupId);
    setEditor(null);setFilter({});setQuery({});message.success('Сохранено');
   }
-  function remove(kind,item){
-   modal.confirm({title:kind==='groups'?'Удалить группу?':'Удалить компетенцию?',content:'«'+item.name+'»'+(kind==='competencies'&&collections.some(c=>c.competence===item.id)?' и её автоматическая подборка будут удалены.':''),okType:'danger',okText:'Удалить',cancelText:'Отмена',onOk:()=>persist({...data,[kind]:data[kind].filter(x=>x.id!==item.id)})});
+  function detach(c,g){
+   const automatic=matchingThemes(c).length>0;
+   modal.confirm({title:'Убрать компетенцию из группы?',
+    content:'«'+c.name+'» останется в справочнике «Компетенции» без группы. Связи с материалами сохранятся.'+(automatic?' Автоматическая подборка перестанет отображаться в навигаторе.':''),
+    okText:'Убрать из группы',cancelText:'Отмена',onOk:()=>{
+     if(persist({...data,competencies:data.competencies.map(item=>item.id===c.id&&item.groupId===g.id?{...item,groupId:null}:item)}))message.success('Компетенция убрана из группы');
+    }});
+  }
+  function removeGroup(g){
+   const next=withoutGroupBranch(data,g.id);
+   const remaining=new Set(next.groups.map(x=>x.id));
+   const affected=themes.filter(t=>t.rule?.groupIds.some(id=>!remaining.has(id)));
+   const nested=next.groups.length<data.groups.length-1;
+   const linked=data.competencies.filter(c=>c.groupId&&!remaining.has(c.groupId));
+   const details=['Группа «'+g.name+'»'+(nested?' и все её подгруппы будут удалены.':' будет удалена.')];
+   if(linked.length)details.push('Компетенции останутся в справочнике без группы. Связи с материалами сохранятся.');
+   if(linked.some(c=>matchingThemes(c).length))details.push('Автоматические подборки этих компетенций исчезнут из навигатора.');
+   if(affected.length)details.push('Удалённые группы будут исключены из правил тем. Если в правиле не останется групп, автоподбор отключится.');
+   modal.confirm({title:nested?'Удалить группу с подгруппами?':'Удалить группу?',content:details.join(' '),okType:'danger',okText:'Удалить',cancelText:'Отмена',onOk:()=>{
+    if(persist(next))message.success('Группа удалена');
+   }});
   }
   const action=(title,ico,fn,reason,danger=false)=>h(Tooltip,{title:reason||title},h('span',null,
    h(Button,{type:'text',size:'small',danger,disabled:!!reason,'aria-label':title,onClick:fn,icon:icon(ico)})));
@@ -2411,7 +2449,6 @@ function createMarsDirectories(){
    const children=kids.map(child=>branch(child,level+1)).filter(Boolean);
    if(!children.length&&!visible.length&&(!showGroup||filter.name))return null;
    const open=searching||expanded.has(g.id),canOpen=!!(children.length||visible.length);
-   const noDelete=kids.length||items.length?'Сначала перенесите содержимое группы.':groupInRules(g.id)?'Группа выбрана в настройках темы.':'';
    const drop=dropProps(g.id);
    return h('li',{key:g.id},
     h('div',{...drop,...dragProps('groups',g),className:'family-row '+drop.className,'data-family':g.id},
@@ -2421,14 +2458,14 @@ function createMarsDirectories(){
      addToGroup(g,!items.length&&level<groupLimit,!kids.length),
      h('span',{className:'family-spacer'}),
      action('Редактировать '+g.name,'EditOutlined',()=>edit('groups',g)),
-     action('Удалить '+g.name,'DeleteOutlined',()=>remove('groups',g),noDelete,true)),
+     action('Удалить '+g.name,'DeleteOutlined',()=>removeGroup(g),null,true)),
     canOpen&&open&&h('ul',null,...children,...visible.map(c=>{
      const scale=data.scales.find(s=>s.id===c.scaleId);
      return h('li',{key:c.id},h('div',{...dragProps('competencies',c),className:'family-row family-competence','data-member':c.id},
       icon('HolderOutlined'),h('button',{onClick:()=>edit('competencies',c)},c.name),
       scale&&h(Tag,{color:'blue',bordered:false},scale.name),h('span',{className:'family-spacer'}),
       action('Редактировать '+c.name,'EditOutlined',()=>edit('competencies',c)),
-      action('Удалить '+c.name,'DeleteOutlined',()=>remove('competencies',c),competenceInUse(c.id)?'Сначала снимите привязки в материалах.':'',true)));
+      action('Убрать из группы «'+g.name+'» — '+c.name,'CloseOutlined',()=>detach(c,g))));
     })));
   }
   if(editor?.kind==='competencies')return h(CompetenceEditor,{data,record:editor.item,backLabel:'К группам компетенций',onSave:item=>save('competencies',item),onClose:()=>setEditor(null)});
@@ -2455,21 +2492,31 @@ function createMarsDirectories(){
   const meta=names[section],persist=next=>{const error=saveDirectory(next);if(error){message.error(error);return false}setData(next);if(adminStorageError)message.warning(adminStorageError);return true};
   if(section==='groups')return h(GroupDirectory,{data,persist});
   const save=record=>{const next={...record,id:record.id||crypto.randomUUID()};if(data[section].some(x=>x.id!==next.id&&x.name.toLowerCase()===next.name.toLowerCase())){message.error('Запись с таким названием уже существует');return}if(!persist({...data,[section]:record.id?data[section].map(x=>x.id===next.id?next:x):[...data[section],next]}))return;setDialog(null);if(!adminStorageError)message.success('Сохранено')};
-  const used=record=>section==='competencies'?competenceInUse(record.id):section==='scales'&&data.competencies.some(c=>c.scaleId===record.id);
-  const remove=record=>section==='competencies'&&competenceInUse(record.id)?message.warning('Сначала снимите привязки компетенции в материалах.'):modal.confirm({className:'cloud-directory-modal',title:section==='scales'?'Удалить шкалу?':section==='skills'?'Удалить навык?':'Удалить компетенцию?',content:section==='competencies'&&collections.some(c=>c.competence===record.id)?'Вместе с компетенцией «'+record.name+'» исчезнет её автоматическая подборка.':'Вы действительно хотите удалить «'+record.name+'»?',okText:'Удалить',cancelText:'Отмена',okButtonProps:{danger:true},onOk:()=>{
+  const used=record=>section==='competencies'?demoCareerPlanCompetences.has(record.id):section==='scales'&&data.competencies.some(c=>c.scaleId===record.id);
+  const remove=record=>{
+   const competence=section==='competencies';
+   if(competence&&used(record))return message.warning(careerPlanWarning);
+   let content='Вы действительно хотите удалить «'+record.name+'»?';
+   if(competence){
+    content='«'+record.name+'» будет удалена из справочника.';
+    if(materials.some(m=>m.competencies.includes(record.id)))content+=' Связи с материалами удалятся. Сами материалы сохранятся.';
+    if(collections.some(c=>c.competence===record.id))content+=' Автоматическая подборка тоже будет удалена.';
+   }
+   modal.confirm({className:'cloud-directory-modal',title:section==='scales'?'Удалить шкалу?':section==='skills'?'Удалить навык?':'Удалить компетенцию?',content,okText:'Удалить',cancelText:'Отмена',okButtonProps:{danger:true},onOk:()=>{
    const next={...data,[section]:data[section].filter(x=>x.id!==record.id)};
    if(section==='skills')next.competencies=data.competencies.map(c=>({...c,skillIds:c.skillIds.filter(id=>id!==record.id),skillLevels:Object.fromEntries(Object.entries(c.skillLevels||{}).filter(([id])=>id!==record.id))}));
-   persist(next);setPage(1);
-  }});
+   if(persist(next))setPage(1);
+   }});
+  };
   const actionColumn={title:'Действия',width:100,align:'right',render:(_,record)=>h('div',{className:'directory-actions-cell'},
    h(Tooltip,{title:'Редактировать',placement:'left'},h(Button,{type:'link',size:'small',icon:icon('EditOutlined'),'aria-label':'Редактировать '+record.name,onClick:()=>setDialog(copy(record))})),
-   h(Tooltip,{title:used(record)?(section==='competencies'?'Сначала снимите привязки компетенции в материалах.':'Шкала используется в компетенциях'):'Удалить'},h('span',null,h(Button,{type:'link',size:'small',danger:!used(record),disabled:used(record),icon:icon('DeleteOutlined'),'aria-label':'Удалить '+record.name,onClick:()=>remove(record)}))))};
+   h(Tooltip,{title:used(record)?(section==='competencies'?careerPlanWarning:'Шкала используется в компетенциях'):'Удалить'},h('span',null,h(Button,{type:'link',size:'small',danger:!used(record),disabled:used(record),icon:icon('DeleteOutlined'),'aria-label':'Удалить '+record.name,onClick:()=>remove(record)}))))};
   const skillsOf=c=>c.skillIds.map(id=>[...data.skills,...data.common].find(s=>s.id===id)).filter(Boolean);
   const tags=items=>h('div',{className:'directory-skill-tags'},...items.slice(0,3).map(s=>h(Tooltip,{title:s.name,key:s.id},h(Tag,{bordered:false},s.name.length>30?s.name.slice(0,30)+'...':s.name))),items.length>3&&h(Tooltip,{color:'white',title:h('div',{className:'directory-more-tags'},items.slice(3).map(s=>h(Tag,{key:s.id},s.name)))},h('button',{type:'button',className:'directory-more'},'Ещё '+(items.length-3))));
   const columns=section==='competencies'?[
    {title:'Название',dataIndex:'name',width:'20.2%'},
    {title:'Навыки',render:(_,c)=>tags(skillsOf(c))},
-   {title:'Группа',width:'20%',render:(_,c)=>h(Tooltip,{title:groupLabel(c.groupId,data)},h(Tag,{color:'blue',bordered:false,className:'competence-path'},groupPath(c.groupId,data).slice(-2).map(g=>g.name).join(' / ')))},
+   {title:'Группа',width:'20%',render:(_,c)=>!c.groupId?h('span',{style:{color:'#737373'}},'Без группы'):h(Tooltip,{title:groupLabel(c.groupId,data)},h(Tag,{color:'blue',bordered:false,className:'competence-path'},groupPath(c.groupId,data).slice(-2).map(g=>g.name).join(' / ')))},
    {title:'Шкала',width:'17%',render:(_,c)=>{
     const scale=data.scales.find(s=>s.id===c.scaleId);
     if(!scale)return null;
