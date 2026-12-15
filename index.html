@@ -1216,7 +1216,7 @@ function seedDirectory(){
   const scaleId='scale-'+axis;
   if(!scales.some(s=>s.id===scaleId)){
    const descriptions=leadership?['Поведение проявляется в подходящих ситуациях.','Необходимое поведение проявляется редко.','Поведение проявляется даже там, где мешает результату.']:['Применяет подход с поддержкой коллеги.','Самостоятельно решает типовые задачи.','Работает со сложными случаями и помогает коллегам.'];
-   scales.push({id:scaleId,description:leadership?'Три варианта проявления лидерского поведения.':'Три уровня самостоятельности при решении профессиональных задач.',name:leadership?'Лидерские компетенции Mars':'Функциональные компетенции Mars',levels:c.levels.map((name,i)=>({id:axis+i,score:i+1,name,description:descriptions[i]}))});
+   scales.push({id:scaleId,description:leadership?'Три варианта проявления лидерского поведения.':'Три уровня самостоятельности при решении профессиональных задач.',name:leadership?'Лидерские компетенции':'Функциональные компетенции',levels:c.levels.map((name,i)=>({id:axis+i,score:i+1,name,description:descriptions[i]}))});
   }
   const skillIds=[],skillLevels={};
   (examples[c.collection]||c.indicators).forEach((text,i)=>{
@@ -1329,7 +1329,12 @@ try{const stored=JSON.parse(localStorage.getItem(adminStorageKey)||'null');if([1
  if(stored.version<8)upgradePlacementRules();
  if(stored.version<9)upgradeBranches(stored.version);
  // Legacy rules needed functions only while converting to group branches.
- const defaults=new Map(JSON.parse(demoInitial).directoryData.competencies.map(c=>[c.id,c.isHardSkill]));
+ const initialDirectory=JSON.parse(demoInitial).directoryData;
+ for(const scale of directoryData.scales){
+  const original=initialDirectory.scales.find(s=>s.id===scale.id);
+  if(original&&scale.name===original.name+' Mars')scale.name=original.name;
+ }
+ const defaults=new Map(initialDirectory.competencies.map(c=>[c.id,c.isHardSkill]));
  for(const c of directoryData.competencies){
   c.isHardSkill??=defaults.get(c.id)??false;
   delete c.functions;
