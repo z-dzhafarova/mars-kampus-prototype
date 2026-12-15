@@ -736,20 +736,11 @@ a.catalog-skill:is(:hover,:focus-visible),.detail-chips a.catalog-skill:is(:hove
 .placement-field label{display:block;margin-bottom:6px}
 .placement-rule .ant-select-selection-item{max-width:100%}
 .placement-note,.placement-disabled{font-size:13px;color:#595959;margin-top:6px;line-height:20px}
-.placement-status,.placement-matches{margin:14px 0 0}
-.placement-matches summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--blue);width:fit-content;font-weight:500}
-.placement-matches summary::-webkit-details-marker{display:none}
-.placement-matches summary .anticon{font-size:11px}
-.placement-matches[open] summary .anticon{transform:rotate(90deg)}
-.placement-matches ul{list-style:none;margin:10px 0 0;padding:4px 14px;max-height:232px;overflow:auto;background:#fafafa;border-radius:8px}
-.placement-matches li{display:flex;gap:16px;justify-content:space-between;align-items:baseline;padding:8px 0;overflow-wrap:anywhere}
-.placement-matches li+li{border-top:1px solid #eee}
-.placement-matches small,.admin-comp-copy small{font-size:12px;color:#666;flex-shrink:0}
+.admin-comp-copy small{font-size:12px;color:#666;flex-shrink:0}
 .admin-comp-copy{min-width:0}
 .admin-comp-copy small{display:block;margin-top:4px}
 @container(max-width:455px){
  .placement-pair{grid-template-columns:1fr;gap:0}
- .placement-matches li{display:grid;gap:2px}
 }
 .comp-origins,.comp-control>strong,.comp-readonly{display:block;overflow-wrap:anywhere;line-height:22px;padding-top:5px}
 .comp-origins>div+div{margin-top:6px}
@@ -796,16 +787,6 @@ a.catalog-skill:is(:hover,:focus-visible),.detail-chips a.catalog-skill:is(:hove
 .theme-line-actions .ant-btn.ant-btn-text:last-child:hover{color:#cf1322;background:#fff1f0}
 .theme-tags{display:flex;gap:4px 6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .theme-tags .ant-tag{font-size:12px;line-height:18px;margin:0;font-weight:500}
-.theme-tag-button{border:0;background:none;cursor:pointer;padding:0;display:flex;border-radius:5px}
-.theme-tag-button .ant-tag{cursor:pointer}
-.theme-tag-button:is(:hover,:focus-visible){box-shadow:0 0 0 1px #91caff}
-.theme-details{width:min(340px,calc(100vw - 64px));font-size:13px;line-height:20px;overflow-wrap:anywhere}
-.theme-details dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:12px 0;padding-bottom:12px;border-bottom:1px solid #eee}
-.theme-details dt,.theme-details small{color:#626262}
-.theme-details dd{margin:0}
-.theme-details ul{display:grid;gap:8px;list-style:none;padding:0 0 6px;max-height:240px;overflow:auto;margin:8px 0 0}
-.theme-details li{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.theme-details small{flex:none;max-width:42%;font-size:12px;text-align:right}
 .theme-inline{gap:4px;flex-wrap:wrap;min-width:0}
 .theme-inline .ant-input{max-width:250px;min-width:110px;padding-inline:11px;flex:1 1 175px}
 .theme-inline .ant-btn{padding:0 4px;font-size:14px;line-height:20px;height:24px;font-weight:500;gap:4px;white-space:normal;text-align:left}
@@ -2780,42 +2761,17 @@ function initialBranches(target){
  if(!Array.isArray(saved))return keys;
  return [...new Set([...saved.filter(id=>keys.includes(id)),...themePath(target).slice(0,-1).map(t=>t.id)])];
 }
-function themeContents(t){
- const direct=themeCollections(t.id,true);
- const matches=new Set(matchingCompetencies(t.rule).map(c=>c.id));
- return {
-  automatic:direct.filter(c=>matches.has(c.competence)),
-  manual:direct.filter(c=>!matches.has(c.competence)&&c.manualThemes.includes(t.id))
- };
+function themeModes(t){
+ const modes=[];
+ if(ruleConfigured(t.rule))modes.push('Автоматически');
+ if(collections.some(c=>c.manualThemes.includes(t.id)))modes.push('Вручную');
+ return modes;
 }
-function ThemeDetails({rule,items}){
- const h=React.createElement;
- const fields=rule?[
-  ['Группы и подгруппы',rule.groupIds.map(id=>groupLabel(id)).join(', ')]
- ]:[];
- return h('div',{className:'theme-details'},
-  rule&&h('dl',null,fields.filter(([,v])=>v).map(([key,v])=>h(React.Fragment,{key},h('dt',null,key),h('dd',null,v)))),
-  items.length?h('ul',null,items.map(c=>{
-   const total=collectionMaterials(c).length;
-   return h('li',{key:c.id},h('span',null,c.name),h('small',null,(c.hidden?'Скрыта · ':'')+(total?countText(total):'Нет материалов')));
-  })):h('div',null,'Пока нет подходящих компетенций.'));
-}
-function ThemeTags({theme:t,onEdit}){
- const h=React.createElement,{Tag,Popover}=antd;
- const {automatic,manual}=themeContents(t);
- function tag(rule,items){
-  const text=(rule?'Автоматически':'Вручную')+' · '+items.length;
-  return h(Popover,{placement:'left',trigger:['hover','focus'],mouseEnterDelay:0.2,
-   title:rule?'Правило формирования подборок':'Подборки, добавленные вручную',
-   content:h(ThemeDetails,{rule,items})},
-   h('button',{type:'button',className:'theme-tag-button','aria-label':text+' — '+t.name,
-    onKeyDown:e=>e.stopPropagation(),onClick:e=>{e.stopPropagation();e.currentTarget.blur();onEdit()}},
-    h(Tag,{bordered:false,color:rule?'blue':'default'},text)));
- }
- const enabled=ruleConfigured(t.rule);
- if(!enabled&&!manual.length&&localThemes(t.id).length)return null;
- return h('div',{className:'theme-tags'},enabled&&tag(t.rule,automatic),manual.length>0&&tag(null,manual),
-  !enabled&&!manual.length&&h(Tag,{bordered:false,color:'orange'},'Нет подборок'));
+function ThemeTags({theme}){
+ const h=React.createElement,modes=themeModes(theme);
+ if(!modes.length)return null;
+ return h('div',{className:'theme-tags'},modes.map(label=>
+  h(antd.Tag,{key:label,bordered:false,color:label==='Автоматически'?'blue':'default'},label)));
 }
 function InlineTheme({parent,onCreate,onCancel}){
  const {createElement:h,useState}=React,{Input,Button}=antd;
@@ -2884,7 +2840,7 @@ function ThemeEditorPage(){
     onClick:e=>{e.stopPropagation();method()},onKeyDown:e=>e.stopPropagation()});
   return h('div',{className:'theme-line'+(node.isTopLevel?' theme-root-line':''),'data-local-theme':t.id},
    h('span',null,t.name),
-   h(ThemeTags,{theme:t,onEdit:()=>open(t.id)}),
+   h(ThemeTags,{theme:t}),
    h('div',{className:'theme-line-actions'},action('PlusOutlined','Добавить подтему',()=>startChild(t.id)),
     action('EditOutlined','Редактировать тему',()=>open(t.id)),action('CloseOutlined','Удалить тему',()=>remove(t))));
  }
@@ -3076,28 +3032,19 @@ function refreshThemeCover(){
  document.querySelector('[data-remove-cover]').hidden=!d.cover;
 }
 function ThemeRule({draft}){
- const {createElement:h,useState}=React,{Select,Switch}=antd;
+ const {createElement:h,useState}=React,{Switch}=antd;
  const [enabled,setEnabled]=useState(!!draft.rule);
  const [rule,setRule]=useState(draft.rule||{groupIds:[]});
  const update=change=>{draft.rule={...rule,...change};setRule(draft.rule)};
  const toggle=value=>{draft.rule=value?rule:null;setEnabled(value)};
- const found=matchingCompetencies(rule);
  return h('section',{className:'placement-rule'},
   h('div',{className:'placement-title'},h(Switch,{id:'placement-enabled',checked:enabled,onChange:toggle,'aria-label':'Автоматически добавлять подборки'}),h('label',{htmlFor:'placement-enabled'},'Автоматически добавлять подборки по компетенциям')),
   enabled&&h(React.Fragment,null,
    h('div',{className:'placement-field'},
     h('label',{htmlFor:'placement-groupIds'},'Группы компетенций'),
     h(GroupPicker,{id:'placement-groupIds',multiple:true,value:rule.groupIds,placeholder:'Выберите группы или ветки',onChange:groupIds=>update({groupIds})})),
-   h('div',{className:'placement-note'},'В теме появится по одной подборке на каждую компетенцию из выбранных групп и всех их подгрупп. Новые подгруппы тоже учитываются.'),
-   !ruleConfigured(rule)?h('p',{className:'placement-status'},'Выберите хотя бы одну группу.'):
-    !found.length?h('p',{className:'placement-status'},'В выбранных группах пока нет компетенций. Подборки появятся автоматически.'):
-    h('details',{className:'placement-matches',open:found.length<=4},
-     h('summary',null,h(window.icons.RightOutlined), 'Подборки по правилу ('+found.length+')'),
-     h('ul',null,found.map(cp=>{
-      const col=collections.find(c=>c.competence===cp.id),total=collectionMaterials({competence:cp.id}).length;
-      return h('li',{key:cp.id},h('span',null,cp.name),h('small',null,col?.hidden?'Скрыта':total?countText(total):'Нет материалов'));
-     })))),
-  !enabled&&themes.find(t=>t.id===draft.id)?.rule&&h('div',{className:'placement-disabled'},'После сохранения из темы исчезнут подборки по правилу. Ручные подборки останутся.')
+   h('div',{className:'placement-note'},'После сохранения в теме появится по одной подборке для каждой компетенции из выбранных групп и подгрупп. Новые компетенции и связанные с ними материалы добавятся автоматически.')),
+  !enabled&&themes.find(t=>t.id===draft.id)?.rule&&h('div',{className:'placement-disabled'},'После сохранения из темы исчезнут автоматические подборки. Ручные подборки останутся.')
  );
 }
 function readThemeForm(){if(!themeDraft)return;Object.assign(themeDraft,{name:document.getElementById('theme-name').value.trim(),description:document.getElementById('theme-description').value,en:document.getElementById('theme-subtitle').value.trim(),icon:document.getElementById('theme-icon').value});}
